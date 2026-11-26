@@ -474,6 +474,288 @@ button.food.active {
   padding: 7px 9px;
 }
 
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #efe9dc;
+  border: 1px solid var(--line);
+}
+
+button.tab {
+  width: auto;
+  padding: 6px 14px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+}
+
+button.tab:hover {
+  background: #e7dfcd;
+  color: var(--ink);
+}
+
+button.tab.active {
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(63, 52, 38, 0.12);
+}
+
+.save-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+button.ghost {
+  width: auto;
+  flex: 1;
+  background: #efe9dc;
+  color: #5c5142;
+  border: 1px solid var(--line);
+}
+
+button.ghost:hover {
+  background: #e7dfcd;
+}
+
+.save-meta {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.codex-layout {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  display: block;
+}
+
+.codex {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.codex-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.codex-head h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.codex-head .muted {
+  max-width: 620px;
+  margin-bottom: 0;
+}
+
+.codex-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.codex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.codex-card.active {
+  border-color: #a9c3a5;
+  box-shadow: 0 0 0 3px rgba(63, 107, 79, 0.1), var(--shadow);
+}
+
+.shell {
+  position: relative;
+  height: 96px;
+  border-radius: 48% 48% 42% 42% / 60% 60% 40% 40%;
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #7d9a63 0 9px,
+    #6b8653 9px 13px,
+    #5c7748 13px 24px
+  );
+  box-shadow: inset 0 -10px 18px rgba(20, 24, 16, 0.35);
+}
+
+.shell-cuora_flavomarginata {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #6b4e38 0 9px,
+    #5a412f 9px 13px,
+    #4a3425 13px 24px
+  );
+  border: 6px solid #e2b64c;
+}
+
+.shell-trachemys_scripta {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #649a57 0 9px,
+    #54874a 9px 13px,
+    #44703c 13px 24px
+  );
+}
+
+.shell-ridge {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  height: 80%;
+  width: 2px;
+  background: rgba(20, 24, 16, 0.22);
+  transform: translateX(-50%);
+}
+
+.codex-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.codex-title h3 {
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.iucn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.iucn-en,
+.iucn-vu {
+  color: #9a5a24;
+  background: #f7e9d6;
+}
+
+.iucn-cr {
+  color: #9c332a;
+  background: #f8e1dc;
+}
+
+.iucn-lc {
+  color: #3f6b4f;
+  background: var(--accent-soft);
+}
+
+.iucn-nt,
+.iucn-dd {
+  color: #6b6250;
+  background: #f0eadc;
+}
+
+.codex-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.codex-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.codex-stats dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.codex-stats dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.codex-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.codex-env {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f4efe4;
+  border: 1px dashed var(--line);
+}
+
+.codex-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.difficulty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.difficulty i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ddd2bf;
+}
+
+.difficulty i.on {
+  background: var(--accent);
+}
+
+.codex-foot button {
+  width: auto;
+  padding: 8px 16px;
+  font-size: 12px;
+}
+
+@media (max-width: 980px) {
+  .codex-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tabs {
+    order: 3;
+  }
+}
+
 @media (max-width: 980px) {
   body {
     overflow: auto;

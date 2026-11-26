@@ -1,6 +1,10 @@
+mod store;
+
 use std::sync::Mutex;
 
 use sim_core::{derive_genome, environment_ok, feed, tick, Environment, FoodKind, Pet, RootCode};
+use store::Store;
+use tauri::Manager;
 
 /// 桌面端运行时状态：一只龟 + 一套环境参数。
 #[derive(Default)]
@@ -10,9 +14,20 @@ struct SimState {
 }
 
 impl SimState {
+    fn pair(&self) -> (Pet, Environment) {
+        (
+            *self.pet.lock().expect("pet 锁 poisoned"),
+            *self.env.lock().expect("env 锁 poisoned"),
+        )
+    }
+
+    fn restore(&self, pet: Pet, env: Environment) {
+        *self.pet.lock().expect("pet 锁 poisoned") = pet;
+        *self.env.lock().expect("env 锁 poisoned") = env;
+    }
+
     fn view(&self) -> serde_json::Value {
-        let pet = self.pet.lock().expect("pet 锁 poisoned");
-        let env = self.env.lock().expect("env 锁 poisoned");
+        let (pet, env) = self.pair();
         let snapshot = pet.snapshot(&env);
         serde_json::json!({
             "hunger": snapshot.hunger,
@@ -76,8 +91,54 @@ fn do_tick(state: &SimState, minutes: u32) -> serde_json::Value {
 /// 环境是否满足舒适区间，供 UI 提示。
 #[tauri::command]
 fn sim_environment_ok(state: tauri::State<'_, SimState>) -> bool {
-    let env = state.env.lock().expect("env 锁 poisoned");
+    let env = *state.env.lock().expect("env 锁 poisoned");
     environment_ok(&env)
+}
+
+/// 写入本地 SQLite 存档。
+#[tauri::command]
+fn sim_save(
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let (pet, env) = state.pair();
+    let updated_at = store.save(&pet, &env)?;
+    Ok(serde_json::json!({
+        "saved": true,
+        "updatedAt": updated_at,
+        "path": store.path(),
+    }))
+}
+
+/// 读取存档并恢复到运行时状态；无存档时返回 loaded=false。
+#[tauri::command]
+fn sim_load(
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let Some(saved) = store.load()? else {
+        return Ok(serde_json::json!({ "loaded": false }));
+    };
+
+    state.restore(saved.pet, saved.env);
+    Ok(serde_json::json!({
+        "loaded": true,
+        "updatedAt": saved.updated_at,
+        "path": store.path(),
+        "snapshot": state.view(),
+    }))
+}
+
+/// 启动时查询存档概况（是否存在、时间、路径、schema 版本）。
+#[tauri::command]
+fn sim_save_info(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    let saved = store.load()?;
+    Ok(serde_json::json!({
+        "exists": saved.is_some(),
+        "updatedAt": saved.as_ref().map(|item| item.updated_at),
+        "path": store.path(),
+        "schemaVersion": store.schema_version(),
+    }))
 }
 
 /// 由物种与种子生成根代码与基因组预览。
@@ -109,16 +170,33 @@ fn preview_root_code(species: String, seed: u64) -> Result<serde_json::Value, St
 pub fn run() {
     tauri::Builder::default()
         .manage(SimState::default())
+        .setup(|app| {
+            let dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|err| io_err(format!("无法定位应用数据目录：{err}")))?;
+            std::fs::create_dir_all(&dir).map_err(|err| io_err(err.to_string()))?;
+            let store = Store::open(dir.join("turtlesim.db")).map_err(io_err)?;
+            app.manage(store);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             sim_version,
             sim_snapshot,
             sim_feed,
             sim_tick,
             sim_environment_ok,
+            sim_save,
+            sim_load,
+            sim_save_info,
             preview_root_code
         ])
         .run(tauri::generate_context!())
         .expect("TurtleSim 启动失败");
+}
+
+fn io_err(message: String) -> std::io::Error {
+    std::io::Error::other(message)
 }
 
 #[cfg(test)]

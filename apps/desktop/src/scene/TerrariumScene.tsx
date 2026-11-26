@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { antialiasFor, dprFor, shadowsFor, type Quality } from '../lib/quality';
 import { PerfProbe, type PerfStats } from './PerfProbe';
@@ -660,15 +660,6 @@ const KIT_STYLES: Record<TerrariumKit, KitStyle> = {
   },
 };
 
-const TURTLE_GROUND: Record<TerrariumKit, number> = {
-  aquatic: 0.41,
-  rainforest: 0.48,
-  marsh: 0.27,
-  desert: 0.37,
-  stream: 0.31,
-  nursery: 0.41,
-};
-
 export function TerrariumScene({
   quality,
   onPerf,
@@ -719,7 +710,6 @@ export function TerrariumScene({
           onFeed={onFeed}
           genome={genome}
           kit={kit}
-          groundY={TURTLE_GROUND[kit] ?? 0.535}
         />
       ) : null}
 
@@ -816,14 +806,14 @@ function Terrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[] }) {
         />
       </mesh>
 
-      {/* 底材 */}
-      <mesh position={[0, -0.51, 0]} receiveShadow>
+      {/* 底材：contact 标记供龟的接触射线采样 */}
+      <mesh position={[0, -0.51, 0]} receiveShadow userData={{ contact: 'ground' }}>
         <boxGeometry args={[2.3, 0.22, 1.6]} />
         <meshStandardMaterial color="#5b462e" roughness={1} />
       </mesh>
 
       {/* 水区：水面略低于陆区，模拟真实水岸高差 */}
-      <mesh position={[-0.55, -0.42, 0]} renderOrder={1}>
+      <mesh position={[-0.55, -0.42, 0]} renderOrder={1} userData={{ contact: 'water' }}>
         <boxGeometry args={[1.15, 0.34, 1.56]} />
         <meshPhysicalMaterial
           color="#3f7f93"
@@ -835,7 +825,7 @@ function Terrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[] }) {
       </mesh>
 
       {/* 陆区 */}
-      <mesh position={[0.62, -0.38, 0]} receiveShadow>
+      <mesh position={[0.62, -0.38, 0]} receiveShadow userData={{ contact: 'ground' }}>
         <boxGeometry args={[1.0, 0.3, 1.56]} />
         <meshStandardMaterial color="#7a5f3f" roughness={1} />
       </mesh>
@@ -887,7 +877,7 @@ function RainforestTerrarium({ decor }: { decor: DecorItem[] }) {
       </mesh>
 
       {/* 腐殖土 */}
-      <mesh position={[0, -0.48, 0]} receiveShadow>
+      <mesh position={[0, -0.48, 0]} receiveShadow userData={{ contact: 'ground' }}>
         <boxGeometry args={[2.2, 0.24, 1.6]} />
         <meshStandardMaterial color="#3f3122" roughness={1} />
       </mesh>
@@ -899,7 +889,12 @@ function RainforestTerrarium({ decor }: { decor: DecorItem[] }) {
         [0.55, 0.35],
         [0.9, -0.1],
       ].map(([x, z]) => (
-        <mesh key={`${x}-${z}`} position={[x, -0.34, z]} receiveShadow>
+        <mesh
+          key={`${x}-${z}`}
+          position={[x, -0.34, z]}
+          receiveShadow
+          userData={{ contact: 'ground' }}
+        >
           <boxGeometry args={[0.52, 0.05, 0.42]} />
           <meshStandardMaterial color="#4c6b34" roughness={1} />
         </mesh>
@@ -926,11 +921,11 @@ function RainforestTerrarium({ decor }: { decor: DecorItem[] }) {
       </group>
 
       {/* 水碟 */}
-      <mesh position={[-0.78, -0.29, 0.42]} receiveShadow>
+      <mesh position={[-0.78, -0.29, 0.42]} receiveShadow userData={{ contact: 'ground' }}>
         <cylinderGeometry args={[0.27, 0.23, 0.1, 24]} />
         <meshStandardMaterial color="#8a7a5f" roughness={0.9} />
       </mesh>
-      <mesh position={[-0.78, -0.235, 0.42]}>
+      <mesh position={[-0.78, -0.235, 0.42]} userData={{ contact: 'water' }}>
         <cylinderGeometry args={[0.22, 0.22, 0.02, 24]} />
         <meshPhysicalMaterial color="#4f8296" transparent opacity={0.65} roughness={0.1} />
       </mesh>
@@ -984,13 +979,17 @@ function VariantTerrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[
         />
       </mesh>
 
-      <mesh position={[0, floor + 0.09, 0]} receiveShadow>
+      <mesh position={[0, floor + 0.09, 0]} receiveShadow userData={{ contact: 'ground' }}>
         <boxGeometry args={[2.3, 0.18, 1.6]} />
         <meshStandardMaterial color={style.substrate} roughness={1} />
       </mesh>
 
       {style.water ? (
-        <mesh position={[-0.58, floor + (shallow ? 0.12 : 0.05), 0]} renderOrder={1}>
+        <mesh
+          position={[-0.58, floor + (shallow ? 0.12 : 0.05), 0]}
+          renderOrder={1}
+          userData={{ contact: 'water' }}
+        >
           <boxGeometry args={[1.18, shallow ? 0.18 : 0.32, 1.56]} />
           <meshPhysicalMaterial
             color={style.water}
@@ -1002,7 +1001,7 @@ function VariantTerrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[
         </mesh>
       ) : null}
 
-      <mesh position={[0.62, floor + 0.16, 0]} receiveShadow>
+      <mesh position={[0.62, floor + 0.16, 0]} receiveShadow userData={{ contact: 'ground' }}>
         <boxGeometry args={[1.0, 0.14, 1.56]} />
         <meshStandardMaterial color={desert ? '#c9a66a' : style.substrate} roughness={1} />
       </mesh>
@@ -1042,11 +1041,11 @@ function VariantTerrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[
 
       {style.water ? (
         <>
-          <mesh position={[-0.82, floor + 0.16, 0.42]} receiveShadow>
+          <mesh position={[-0.82, floor + 0.16, 0.42]} receiveShadow userData={{ contact: 'ground' }}>
             <cylinderGeometry args={[0.24, 0.2, 0.08, 20]} />
             <meshStandardMaterial color={style.rock} roughness={0.9} />
           </mesh>
-          <mesh position={[-0.82, floor + 0.205, 0.42]}>
+          <mesh position={[-0.82, floor + 0.205, 0.42]} userData={{ contact: 'water' }}>
             <cylinderGeometry args={[0.2, 0.2, 0.015, 20]} />
             <meshPhysicalMaterial
               color={style.water}
@@ -1256,20 +1255,28 @@ function Turtle({
   onFeed,
   genome,
   kit,
-  groundY = 0.535,
 }: {
   species: string;
   action: TurtleAction;
   onFeed?: () => void;
   genome?: GenomeLook | null;
   kit?: TerrariumKit;
-  groundY?: number;
 }) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const legs = useRef<(THREE.Group | null)[]>([]);
+
+  // 接触采样：场景中带 userData.contact 的地面/水面网格，向下射线取最高支撑面。
+  const scene = useThree((state) => state.scene);
+  const supports = useRef<THREE.Object3D[]>([]);
+  const scanIn = useRef(0);
+  const raycaster = useRef(new THREE.Raycaster());
+  const rayOrigin = useMemo(() => new THREE.Vector3(), []);
+  const rayDir = useMemo(() => new THREE.Vector3(0, -1, 0), []);
+  const localBottom = useRef<number | null>(null);
+  const contact = useRef<{ y: number; kind: 'ground' | 'water' }>({ y: 0.52, kind: 'ground' });
 
   const style = TURTLE_STYLES[species] ?? TURTLE_STYLES.mauremys_reevesii;
   const look = genome ?? null;
@@ -1307,6 +1314,16 @@ function Turtle({
   const seamJitter = (1 - (look?.seamAlignment ?? 0.7)) * 0.02;
   const groupScale = BASE_SCALE * sizeFactor;
 
+  // 体型或套件变化后重新测量：自身包围盒最低点、支撑面列表。
+  useEffect(() => {
+    localBottom.current = null;
+  }, [groupScale]);
+
+  useEffect(() => {
+    supports.current = [];
+    scanIn.current = 0;
+  }, [kit]);
+
   const yOnDome = (x: number, z: number) =>
     shellH * Math.sqrt(Math.max(0, 1 - (x / shellW) ** 2 - (z / shellL) ** 2)) * 0.97 + 0.012;
 
@@ -1328,16 +1345,44 @@ function Turtle({
     if (!turtle) return;
     const t = clock.getElapsedTime();
     const ease = Math.min(1, delta * 3.2);
-    const swim = kit === 'aquatic' || kit === 'rainforest';
-    // 水中受浮力与阻尼影响，垂直方向收敛更慢；陆地上直接贴合地面。
-    const verticalEase = swim ? Math.min(1, delta * 1.6) : Math.min(1, delta * 6);
+
+    // 支撑面：每 0.4s 重扫一次带 contact 标记的网格，避免依赖固定高度。
+    scanIn.current -= delta;
+    if (scanIn.current <= 0) {
+      scanIn.current = 0.4;
+      const found: THREE.Object3D[] = [];
+      scene.traverse((node) => {
+        if (node.userData?.contact) found.push(node);
+      });
+      supports.current = found;
+    }
+    // 自身最低点：用实际包围盒测量（含体型缩放），而非写死的偏移。
+    if (localBottom.current === null) {
+      const box = new THREE.Box3().setFromObject(turtle);
+      localBottom.current = box.min.y - turtle.position.y;
+    }
+    // 从当前位置正上方往下打一条射线，命中最近的顶面即为接触面。
+    rayOrigin.set(turtle.position.x, 3, turtle.position.z);
+    raycaster.current.set(rayOrigin, rayDir);
+    raycaster.current.far = 6;
+    const hits = supports.current.length
+      ? raycaster.current.intersectObjects(supports.current, false)
+      : [];
+    if (hits.length > 0) {
+      contact.current.y = hits[0].point.y;
+      contact.current.kind = hits[0].object.userData.contact === 'water' ? 'water' : 'ground';
+    }
+
+    const support = contact.current;
+    const swim = support.kind === 'water';
+    const bottom = localBottom.current ?? -0.14;
 
     let targetX = 0.55;
     let targetZ = 0.18;
     let targetYaw = Math.PI + 0.18;
     let bob = swim
       ? Math.sin(t * 1.35) * 0.008 + Math.sin(t * 2.2) * 0.003
-      : Math.sin(t * 1.15) * 0.006;
+      : 0;
 
     if (action === 'walk') {
       const phase = t * 0.55;
@@ -1346,18 +1391,27 @@ function Turtle({
       const dx = Math.cos(phase);
       const dz = -Math.sin(phase * 0.8) * 0.8;
       targetYaw = Math.atan2(-dx, -dz);
-      bob = Math.abs(Math.sin(t * 5)) * 0.012;
+      bob = swim ? Math.sin(t * 1.35) * 0.006 : Math.abs(Math.sin(t * 5)) * 0.01;
     } else if (action === 'eat') {
       targetYaw = Math.PI + 0.02;
-      bob = Math.sin(t * 5) * 0.005;
+      bob = swim ? Math.sin(t * 5) * 0.004 : Math.max(0, Math.sin(t * 5)) * 0.004;
     } else if (action === 'bask') {
       targetYaw = Math.PI - 0.3;
-      bob = 0.024 + Math.sin(t * 0.8) * 0.004;
+      bob = swim ? 0.01 + Math.sin(t * 0.8) * 0.003 : Math.sin(t * 0.8) * 0.002;
     }
 
     turtle.position.x += (targetX - turtle.position.x) * ease;
     turtle.position.z += (targetZ - turtle.position.z) * ease;
-    turtle.position.y += (groundY + bob - turtle.position.y) * verticalEase;
+    // 水中按浮力缓沉；陆地上快速贴合，并硬性禁止低于支撑面（不埋进土里）。
+    const verticalEase = swim ? Math.min(1, delta * 1.8) : Math.min(1, delta * 9);
+    const targetY = swim
+      ? support.y - 0.012 + bob
+      : support.y - bottom + Math.max(0, bob);
+    turtle.position.y += (targetY - turtle.position.y) * verticalEase;
+    if (!swim) {
+      const minY = support.y - bottom + 0.002;
+      if (turtle.position.y < minY) turtle.position.y = minY;
+    }
     turtle.rotation.y += shortestAngle(targetYaw - turtle.rotation.y) * ease;
 
     if (body.current) {
@@ -1403,7 +1457,7 @@ function Turtle({
   return (
     <group
       ref={root}
-      position={[0.55, groundY, 0.18]}
+      position={[0.55, 0.52, 0.18]}
       scale={groupScale}
       onClick={(event) => {
         event.stopPropagation();

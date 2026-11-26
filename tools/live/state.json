@@ -1,10 +1,10 @@
 {
-  "task": "P5 内容与动物保护 + 现实养龟手账 / P5.1 品相、执照考试与科普",
-  "prompt": "P4 收到，接着 P5：内容和动物保护，现实养龟手账也放在这段一起做；给龟的种类以及历史演变做个图谱；按这条推进",
-  "action": "40 物种（含 12 史前）、演化图谱、现实手账/图鉴、照片与导出、救助放归、执照考试、每日科普、禁售门槛、壳圆度/甲缝品相、水位与浮力修正",
-  "code": "conservation.rs / keeper.rs / store v6 / lib.rs / App.tsx / Evolution.tsx / RealJournal.tsx / Protection.tsx / TerrariumScene.tsx / expanded.json / intros.ts",
-  "change": "Rust 89 项测试通过、clippy 零告警；npm typecheck/test/build 全绿；Tauri 真机 E2E 通过：录入小缘、4 条记录、2 张曲线、照片落盘、导出 10.8KB 备份、考试 100 分 Lv.1、图谱 40 种无空条目",
-  "tokens": 1020000,
+  "task": "P5 内容与动物保护 + 现实养龟手账 / P5.1 品相、执照考试与科普 / P5.2 地面接触物理",
+  "prompt": "地面的物理还是不对，乌龟直接在土里游了，按真实接触重做地面判定。",
+  "action": "移除每套件固定 groundY；给地面/水面网格加 contact 标记，龟按自身包围盒最低点 + 向下射线命中的最高支撑面贴地，陆地硬约束不下沉，水中按浮力缓沉",
+  "code": "apps/desktop/src/scene/TerrariumScene.tsx",
+  "change": "npm typecheck/test/build 全绿；6 套件截图复核：龟站立在陆台/腐殖土表面，脚爪贴地，无埋入土中；FPS 140+ 无退化",
+  "tokens": 1040000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

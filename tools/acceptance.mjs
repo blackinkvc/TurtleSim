@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 const totalSeconds = Number(process.argv[2] ?? 600);
 const stepSeconds = Number(process.argv[3] ?? 5);
-const outDir = 'tools/out';
+const outDir = 'docs/acceptance';
 mkdirSync(outDir, { recursive: true });
 
 const tabs = await (await fetch('http://127.0.0.1:9222/json/list')).json();
@@ -72,7 +72,8 @@ for (let index = 0; index < sampleCount; index += 1) {
     return JSON.stringify({
       fps: Number(strong[0]?.textContent ?? 0),
       draws: Number(strong[1]?.textContent ?? 0),
-      tris: Number((strong[2]?.textContent ?? '0').replace(/,/g, ''))
+      tris: Number((strong[2]?.textContent ?? '0').replace(/,/g, '')),
+      quality: document.querySelector('.quality select')?.value ?? '?'
     });
   })()`);
   const sample = JSON.parse(raw);
@@ -104,8 +105,16 @@ const report = {
   plannedSeconds: totalSeconds,
   elapsedSeconds: Math.round(elapsed),
   samples: samples.length,
+  qualityValues: [...new Set(samples.map((item) => item.quality))],
   fps: { min, p5, avg: Math.round(avg * 10) / 10, max: sorted.at(-1) ?? 0 },
-  verdict: min >= 60 ? 'pass-60' : min >= 45 ? 'pass-low-end' : 'fail',
+  verdict:
+    samples.length === 0 || samples.some((item) => item.quality !== 'low')
+      ? 'invalid-quality'
+      : min >= 60
+        ? 'pass-60'
+        : min >= 45
+          ? 'pass-low-end'
+          : 'fail',
   series: samples,
 };
 

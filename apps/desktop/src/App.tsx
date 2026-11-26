@@ -113,8 +113,28 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now());
   const [saveInfo, setSaveInfo] = useState<SaveInfo | null>(null);
   const [saveNote, setSaveNote] = useState('');
+  const [discovered, setDiscovered] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('turtlesim.codex');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const foodRef = useRef<FoodKey>(food);
   foodRef.current = food;
+
+  const recordSpecies = useCallback((code: string) => {
+    setDiscovered((prev) => (prev.includes(code) ? prev : [...prev, code]));
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('turtlesim.codex', JSON.stringify(discovered));
+    } catch {
+      // 浏览器禁用本地存储时静默跳过
+    }
+  }, [discovered]);
 
   const selectedSpecies = SPECIES.find((item) => item.code === species) ?? SPECIES[0];
 
@@ -193,11 +213,12 @@ export default function App() {
         const reply = await invoke<FeedReply>('sim_feed', { food: chosen });
         setPet(reply.snapshot);
         setFeedNote(reply.message);
+        if (reply.accepted) recordSpecies(species);
       } catch {
         setFeedNote('投喂失败，内核未响应');
       }
     },
-    [tauri],
+    [tauri, species, recordSpecies],
   );
 
   const handleSave = useCallback(async () => {
@@ -341,8 +362,10 @@ export default function App() {
         <main className="layout codex-layout">
           <Codex
             selected={species}
+            discovered={discovered}
             onSelect={(code) => {
               setSpecies(code);
+              recordSpecies(code);
               setView('terrarium');
             }}
           />

@@ -3,6 +3,7 @@ import { SPECIES, type Species } from '../data/species';
 interface CodexProps {
   onSelect: (code: string) => void;
   selected: string;
+  discovered: string[];
 }
 
 const IUCN_LABELS: Record<string, string> = {
@@ -41,7 +42,7 @@ const ERA_LABELS: Record<string, string> = {
   prehistoric: '史前物种（化石复原）',
 };
 
-export function Codex({ selected, onSelect }: CodexProps) {
+export function Codex({ selected, onSelect, discovered }: CodexProps) {
   return (
     <section className="codex" aria-label="物种图鉴">
       <header className="codex-head">
@@ -52,7 +53,9 @@ export function Codex({ selected, onSelect }: CodexProps) {
           </p>
         </div>
         <div className="codex-meta">
-          <span className="chip chip-ok">已收录 {SPECIES.length} 种</span>
+          <span className="chip chip-ok">
+            已记录 {discovered.length}/{SPECIES.length} 种
+          </span>
           <span className="chip">数据驱动 · packages/data</span>
         </div>
       </header>
@@ -63,6 +66,7 @@ export function Codex({ selected, onSelect }: CodexProps) {
             key={item.code}
             species={item}
             active={item.code === selected}
+            recorded={discovered.includes(item.code)}
             onSelect={() => onSelect(item.code)}
           />
         ))}
@@ -74,10 +78,12 @@ export function Codex({ selected, onSelect }: CodexProps) {
 function CodexCard({
   species,
   active,
+  recorded,
   onSelect,
 }: {
   species: Species;
   active: boolean;
+  recorded: boolean;
   onSelect: () => void;
 }) {
   const difficulty = Math.max(0, Math.min(5, species.careDifficulty));
@@ -86,6 +92,7 @@ function CodexCard({
     <article className={`codex-card ${active ? 'active' : ''}`}>
       <div className={`shell shell-${species.code}`} aria-hidden="true">
         <span className="shell-ridge" />
+        {recorded ? <span className="recorded">已记录</span> : null}
       </div>
 
       <div className="codex-title">

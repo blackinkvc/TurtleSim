@@ -1,10 +1,10 @@
 {
-  "task": "P1 喂养闭环 / 常驻录制",
-  "prompt": "P0 收尾后直接进 P1，补 cargo test 与原生窗口",
-  "action": "P1 第一切片完成：投喂—成长—状态闭环已接通",
-  "code": "lib.rs sim_feed/sim_tick + App.tsx 照料面板",
-  "change": "点击龟投喂、5 秒 tick、17 项 Rust 测试全绿",
-  "tokens": 266000,
+  "task": "P1 存档 / 图鉴 / 三物种 / 套件",
+  "prompt": "提交后继续推进，不停下等确认，最后跑 10 分钟闭环与低配帧率验收",
+  "action": "P1 主体完成：SQLite 存档、图鉴首屏、三物种动作、生态箱套件",
+  "code": "store.rs + Codex.tsx + TerrariumScene 物种变体",
+  "change": "存档迁移骨架、图鉴三卡、躲避物/UVB/温度计、待机/进食/巡游/晒背",
+  "tokens": 312000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

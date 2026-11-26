@@ -632,6 +632,18 @@ button.ghost:hover {
   transform: translateX(-50%);
 }
 
+.recorded {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #f6f3ea;
+  background: rgba(63, 107, 79, 0.88);
+}
+
 .codex-title {
   display: flex;
   align-items: flex-start;

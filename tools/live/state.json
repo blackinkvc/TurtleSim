@@ -1,10 +1,10 @@
 {
-  "task": "P1 存档 / 图鉴 / 三物种 / 套件",
-  "prompt": "提交后继续推进，不停下等确认，最后跑 10 分钟闭环与低配帧率验收",
-  "action": "P1 主体完成：SQLite 存档、图鉴首屏、三物种动作、生态箱套件",
-  "code": "store.rs + Codex.tsx + TerrariumScene 物种变体",
-  "change": "存档迁移骨架、图鉴三卡、躲避物/UVB/温度计、待机/进食/巡游/晒背",
-  "tokens": 312000,
+  "task": "P1 建模重做 / 帧率验收",
+  "prompt": "截图每轮落盘；龟太大且太简略，按宝可梦 UNITE 风格重做并更精细",
+  "action": "风格化龟建模已完成，正在跑 1080p 低画质 10 分钟帧率验收",
+  "code": "TerrariumScene.tsx 密铺甲片贴图 + 凹凸 + 大眼细节",
+  "change": "缩小比例、头颈分离、爪尖/鼻孔/颈纹/尾节、每轮截图留档",
+  "tokens": 352000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

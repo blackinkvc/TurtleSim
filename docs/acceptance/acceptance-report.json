@@ -1,0 +1,859 @@
+{
+  "viewport": "1920x1080",
+  "quality": "low",
+  "plannedSeconds": 600,
+  "elapsedSeconds": 601,
+  "samples": 120,
+  "qualityValues": [
+    "low"
+  ],
+  "fps": {
+    "min": 136,
+    "p5": 140,
+    "avg": 141.8,
+    "max": 144
+  },
+  "verdict": "pass-60",
+  "series": [
+    {
+      "at": 0,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 5,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 10,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 15,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 20,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 25,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 30,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 35,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 40,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 45,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 50,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 55,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 60,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 65,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 70,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 75,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 80,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 85,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 90,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 95,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 100,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 105,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 110,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 115,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 120,
+      "fps": 136,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 125,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 130,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 135,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 140,
+      "fps": 138,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 145,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 150,
+      "fps": 138,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 155,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 160,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 165,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 170,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 175,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 180,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 185,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 190,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 195,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 200,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 205,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 210,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 215,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 220,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 225,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 230,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 235,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 240,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 245,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 250,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 255,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 260,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 265,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 270,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 275,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 280,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 285,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 290,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 295,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 300,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 305,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 310,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 315,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 320,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 325,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 330,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 335,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 340,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 345,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 350,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 355,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 360,
+      "fps": 138,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 365,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 370,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 375,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 380,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 385,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 390,
+      "fps": 138,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 395,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 400,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 405,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 410,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 415,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 420,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 425,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 430,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 435,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 440,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 445,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 450,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 455,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 460,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 465,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 470,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 475,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 480,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 485,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 490,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 495,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 500,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 505,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 510,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 515,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 520,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 525,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 530,
+      "fps": 138,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 535,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 540,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 545,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 550,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 555,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 560,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 565,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 570,
+      "fps": 144,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 575,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 580,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 585,
+      "fps": 142,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 590,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    },
+    {
+      "at": 595,
+      "fps": 140,
+      "draws": 81,
+      "tris": 16036,
+      "quality": "low"
+    }
+  ]
+}

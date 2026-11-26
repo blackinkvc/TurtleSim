@@ -3,10 +3,11 @@ mod store;
 use std::sync::Mutex;
 
 use sim_core::{
-    adopt_cost, appraise, derive_genome, environment_ok, recipe_cost, tick, Economy, Environment,
-    Ingredient, Pet, Recipe, RootCode, RECIPES,
+    adopt_cost, appraise, derive_genome, environment_ok, hatch, inspect, quality_of, rarity_of,
+    recipe_cost, tick, Economy, Environment, Genome, HatchOutcome, Incubation, Ingredient,
+    InspectLevel, Pet, Recipe, RootCode, RECIPES,
 };
-use store::Store;
+use store::{NewHatch, Store};
 use tauri::Manager;
 
 /// 桌面端运行时状态：一只龟 + 一套环境参数 + 经济状态。
@@ -423,6 +424,8 @@ fn preview_root_code(species: String, seed: u64) -> Result<serde_json::Value, St
 
     let root = RootCode::new(species, seed);
     let genome = derive_genome(&root);
+    let quality = quality_of(&genome, 90.0, 55.0);
+    let rarity = rarity_of(&genome);
 
     Ok(serde_json::json!({
         "code": root.encode(),
@@ -435,11 +438,239 @@ fn preview_root_code(species: String, seed: u64) -> Result<serde_json::Value, St
         "albino": genome.albino,
         "sizeFactor": genome.size_factor,
         "growthRing": genome.growth_ring,
+        "quality": quality.total,
+        "rarity": rarity.as_str(),
+        "rarityLabel": rarity.label(),
+    }))
+}
+
+/// P3：孵化一枚蛋并写入本地档案。
+#[tauri::command]
+fn sim_hatch(
+    species: String,
+    seed: u64,
+    temp_c: f32,
+    days: u32,
+    humidity: f32,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    do_hatch(&store, &species, seed, temp_c, days, humidity)
+}
+
+fn do_hatch(
+    store: &Store,
+    species: &str,
+    seed: u64,
+    temp_c: f32,
+    days: u32,
+    humidity: f32,
+) -> Result<serde_json::Value, String> {
+    let species = species.trim();
+    if species.is_empty() {
+        return Err("物种代码不能为空".to_string());
+    }
+
+    let root = RootCode::new(species, seed);
+    let outcome = hatch(&root, &Incubation::new(temp_c, days, humidity))?;
+    let code = root.encode();
+    let row = store.add_hatch(&NewHatch {
+        root_code: &code,
+        species,
+        sex: outcome.sex.as_str(),
+        quality: outcome.quality.total,
+        rarity: outcome.rarity.as_str(),
+        source: "hatch",
+        temp_c: outcome.temp_c,
+        days: outcome.days,
+        humidity: outcome.humidity,
+    })?;
+
+    Ok(hatch_json(
+        &code,
+        species,
+        seed,
+        &outcome,
+        Some(row.id),
+        row.created_at,
+    ))
+}
+
+fn hatch_json(
+    code: &str,
+    species: &str,
+    seed: u64,
+    outcome: &HatchOutcome,
+    id: Option<i64>,
+    created_at: u64,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": id,
+        "code": code,
+        "species": species,
+        "seed": seed.to_string(),
+        "sex": outcome.sex.as_str(),
+        "sexLabel": outcome.sex.label(),
+        "femaleChance": round3(outcome.female_chance),
+        "sizeFactor": outcome.size_factor,
+        "quality": {
+            "total": outcome.quality.total,
+            "pattern": outcome.quality.pattern,
+            "body": outcome.quality.body,
+            "health": outcome.quality.health,
+            "lineage": outcome.quality.lineage,
+            "rare": outcome.quality.rare,
+        },
+        "rarity": outcome.rarity.as_str(),
+        "rarityLabel": outcome.rarity.label(),
+        "tempC": outcome.temp_c,
+        "days": outcome.days,
+        "humidity": outcome.humidity,
+        "note": outcome.note,
+        "genome": genome_json(&outcome.genome, outcome.size_factor),
+        "createdAt": created_at,
+    })
+}
+
+fn genome_json(genome: &Genome, size_factor: f32) -> serde_json::Value {
+    serde_json::json!({
+        "pattern": genome.pattern.as_str(),
+        "hue": genome.hue,
+        "saturation": genome.saturation,
+        "lightness": genome.lightness,
+        "extraScute": genome.extra_scute,
+        "albino": genome.albino,
+        "sizeFactor": size_factor,
+        "growthRing": genome.growth_ring,
+    })
+}
+
+/// 最近的孵化与收藏记录。
+#[tauri::command]
+fn sim_hatches(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    let rows = store.list_hatches(60)?;
+    let records: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "id": row.id,
+                "code": row.root_code,
+                "species": row.species,
+                "sex": row.sex,
+                "quality": row.quality,
+                "rarity": row.rarity,
+                "source": row.source,
+                "tempC": row.temp_c,
+                "days": row.days,
+                "humidity": row.humidity,
+                "createdAt": row.created_at,
+            })
+        })
+        .collect();
+
+    Ok(serde_json::json!({ "records": records }))
+}
+
+/// P3：稀有度鉴定，只给出误差区间与证书编号。
+#[tauri::command]
+fn sim_inspect(
+    code: String,
+    level: String,
+    health: Option<f32>,
+    lineage: Option<f32>,
+) -> Result<serde_json::Value, String> {
+    let root = RootCode::parse(&code).map_err(|err| err.to_string())?;
+    let inspect_level = match level.trim() {
+        "advanced" => InspectLevel::Advanced,
+        _ => InspectLevel::Basic,
+    };
+    let report = inspect(
+        &root,
+        inspect_level,
+        health.unwrap_or(90.0),
+        lineage.unwrap_or(55.0),
+    );
+
+    Ok(serde_json::json!({
+        "code": root.encode(),
+        "estimate": report.estimate,
+        "low": report.low,
+        "high": report.high,
+        "margin": report.margin,
+        "rarity": report.rarity.as_str(),
+        "rarityLabel": report.rarity.label(),
+        "certificate": report.certificate,
+        "level": report.level.as_str(),
+        "levelLabel": report.level.label(),
+    }))
+}
+
+/// 解码根代码，供收藏列表回到生态箱时取回种子。
+#[tauri::command]
+fn sim_decode_code(code: String) -> Result<serde_json::Value, String> {
+    let root = RootCode::parse(&code).map_err(|err| err.to_string())?;
+    Ok(serde_json::json!({
+        "code": root.encode(),
+        "seed": root.seed.to_string(),
+        "speciesHash": root.species_hash,
+    }))
+}
+
+/// P3：校验外部根代码并加入本地收藏。
+#[tauri::command]
+fn sim_collect(
+    code: String,
+    species: String,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    do_collect(&store, &code, &species)
+}
+
+fn do_collect(store: &Store, code: &str, species: &str) -> Result<serde_json::Value, String> {
+    let species = species.trim();
+    if species.is_empty() {
+        return Err("物种代码不能为空".to_string());
+    }
+
+    let root = RootCode::parse(code).map_err(|err| err.to_string())?;
+    let expected = RootCode::new(species, 0);
+    if root.species_hash != expected.species_hash {
+        return Err("根代码与所选物种不匹配".to_string());
+    }
+
+    let genome = derive_genome(&root);
+    let quality = quality_of(&genome, 90.0, 55.0);
+    let rarity = rarity_of(&genome);
+    let normalized = root.encode();
+    let row = store.add_hatch(&NewHatch {
+        root_code: &normalized,
+        species,
+        sex: "unknown",
+        quality: quality.total,
+        rarity: rarity.as_str(),
+        source: "import",
+        temp_c: 0.0,
+        days: 0,
+        humidity: 0.0,
+    })?;
+
+    Ok(serde_json::json!({
+        "code": normalized,
+        "species": species,
+        "rarity": rarity.as_str(),
+        "rarityLabel": rarity.label(),
+        "quality": quality.total,
+        "genome": genome_json(&genome, genome.size_factor),
+        "recordId": row.id,
+        "createdAt": row.created_at,
     }))
 }
 
 fn round1(value: f32) -> f32 {
     (value * 10.0).round() / 10.0
+}
+
+fn round3(value: f32) -> f32 {
+    (value * 1000.0).round() / 1000.0
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -473,7 +704,12 @@ pub fn run() {
             sim_save,
             sim_load,
             sim_save_info,
-            preview_root_code
+            preview_root_code,
+            sim_hatch,
+            sim_hatches,
+            sim_inspect,
+            sim_decode_code,
+            sim_collect
         ])
         .run(tauri::generate_context!())
         .expect("TurtleSim 启动失败");
@@ -584,5 +820,41 @@ mod tests {
         assert!(after < before);
         assert_eq!(reply["snapshot"]["hasPet"], true);
         assert_eq!(reply["spent"], adopt_cost(1800));
+    }
+
+    fn temp_store(name: &str) -> (Store, std::path::PathBuf) {
+        let path =
+            std::env::temp_dir().join(format!("turtlesim-cmd-{name}-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        (Store::open(&path).expect("打开数据库"), path)
+    }
+
+    #[test]
+    fn hatch_is_deterministic_and_persisted() {
+        let (store, path) = temp_store("hatch");
+        let first = do_hatch(&store, "mauremys_reevesii", 20261126, 30.0, 62, 82.0).expect("孵化");
+        let second = do_hatch(&store, "mauremys_reevesii", 20261126, 30.0, 62, 82.0).expect("孵化");
+
+        assert_eq!(first["code"], second["code"]);
+        assert_eq!(first["sex"], second["sex"]);
+        assert_eq!(first["quality"]["total"], second["quality"]["total"]);
+        assert_eq!(store.list_hatches(10).expect("读取").len(), 2);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn collecting_rejects_species_mismatch() {
+        let (store, path) = temp_store("collect");
+        let code = RootCode::new("mauremys_reevesii", 7).encode();
+
+        let err = do_collect(&store, &code, "trachemys_scripta").unwrap_err();
+        assert!(err.contains("不匹配"));
+
+        let ok = do_collect(&store, &code, "mauremys_reevesii").expect("收藏");
+        assert_eq!(ok["code"], code);
+        assert_eq!(store.list_hatches(10).expect("读取")[0].source, "import");
+
+        let _ = std::fs::remove_file(&path);
     }
 }

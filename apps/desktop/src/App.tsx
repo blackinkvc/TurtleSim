@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPECIES } from './data/species';
 import { formatCoins, type Appraisal, type EconomyView } from './lib/economy';
 import { type Quality } from './lib/quality';
 import { Codex } from './screens/Codex';
+import { Genetics } from './screens/Genetics';
 import { Market } from './screens/Market';
-import { TerrariumScene, type TerrariumKit, type TurtleAction } from './scene/TerrariumScene';
+import {
+  TerrariumScene,
+  type CameraFocus,
+  type GenomeLook,
+  type TerrariumKit,
+  type TurtleAction,
+} from './scene/TerrariumScene';
 import type { PerfStats } from './scene/PerfProbe';
 
 interface RootPreview {
@@ -18,6 +25,9 @@ interface RootPreview {
   albino: boolean;
   sizeFactor: number;
   growthRing: number;
+  quality: number;
+  rarity: string;
+  rarityLabel: string;
 }
 
 interface PetView {
@@ -172,8 +182,9 @@ const EAT_MS = 2600;
 export default function App() {
   const tauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-  const [view, setView] = useState<'terrarium' | 'market' | 'codex'>('terrarium');
+  const [view, setView] = useState<'terrarium' | 'market' | 'genetics' | 'codex'>('terrarium');
   const [kit, setKit] = useState<TerrariumKit>('aquatic');
+  const [focus, setFocus] = useState<CameraFocus>('wide');
   const [perf, setPerf] = useState<PerfStats>({ fps: 0, drawCalls: 0, triangles: 0 });
   const [quality, setQuality] = useState<Quality>('high');
   const [coreVersion, setCoreVersion] = useState(tauri ? '连接中…' : '浏览器预览');
@@ -222,6 +233,20 @@ export default function App() {
   const parsedSeed = Number(seed);
   const safeSeed = Number.isSafeInteger(parsedSeed) && parsedSeed >= 0 ? parsedSeed : 0;
 
+  const genomeLook = useMemo<GenomeLook | null>(() => {
+    if (!preview) return null;
+    return {
+      pattern: preview.pattern,
+      hue: preview.hue,
+      saturation: preview.saturation,
+      lightness: preview.lightness,
+      extraScute: preview.extraScute,
+      albino: preview.albino,
+      sizeFactor: preview.sizeFactor,
+      growthRing: preview.growthRing,
+    };
+  }, [preview]);
+
   const refreshEconomy = useCallback(async () => {
     if (!tauri) return;
     try {
@@ -262,6 +287,24 @@ export default function App() {
       cancelled = true;
     };
   }, [tauri]);
+
+  // 物种或种子变化时自动推导根代码，让 3D 外观实时跟随基因。
+  useEffect(() => {
+    if (!tauri) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke<RootPreview>('preview_root_code', { species, seed: safeSeed }))
+        .then((result) => {
+          if (!cancelled) setPreview(result);
+        })
+        .catch(() => undefined);
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tauri, species, safeSeed]);
 
   // 每 5 秒推进 5 分钟模拟时间，把快照刷到界面。
   useEffect(() => {
@@ -508,7 +551,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true" />
           <div>
             <h1>TurtleSim · 龟纪</h1>
-            <p>P2 经济闭环 · 买料 / 加工 / 饲养 / 出售与雨林缸</p>
+            <p>P3 基因与品相 · 孵化 / 鉴定 / 根代码交易</p>
           </div>
         </div>
 
@@ -526,6 +569,13 @@ export default function App() {
             onClick={() => setView('market')}
           >
             经营
+          </button>
+          <button
+            type="button"
+            className={view === 'genetics' ? 'tab active' : 'tab'}
+            onClick={() => setView('genetics')}
+          >
+            基因
           </button>
           <button
             type="button"
@@ -570,6 +620,22 @@ export default function App() {
             onAdopt={handleAdopt}
           />
         </main>
+      ) : view === 'genetics' ? (
+        <main className="layout codex-layout">
+          <Genetics
+            tauri={tauri}
+            species={species}
+            seed={seed}
+            currentCode={preview?.code ?? ''}
+            onSpeciesChange={setSpecies}
+            onSeedChange={setSeed}
+            onOpenTerrarium={(nextSpecies, nextSeed) => {
+              setSpecies(nextSpecies);
+              setSeed(nextSeed);
+              setView('terrarium');
+            }}
+          />
+        </main>
       ) : view === 'codex' ? (
         <main className="layout codex-layout">
           <Codex
@@ -593,6 +659,8 @@ export default function App() {
               action={action}
               kit={kit}
               petVisible={pet.hasPet !== false}
+              genome={genomeLook}
+              focus={focus}
             />
 
             <div className="kit-switch" aria-label="生态箱套件">
@@ -609,6 +677,23 @@ export default function App() {
                 onClick={() => setKit('rainforest')}
               >
                 雨林缸
+              </button>
+            </div>
+
+            <div className="focus-switch" aria-label="镜头">
+              <button
+                type="button"
+                className={focus === 'wide' ? 'active' : ''}
+                onClick={() => setFocus('wide')}
+              >
+                全景
+              </button>
+              <button
+                type="button"
+                className={focus === 'closeup' ? 'active' : ''}
+                onClick={() => setFocus('closeup')}
+              >
+                特写
               </button>
             </div>
 
@@ -765,24 +850,29 @@ export default function App() {
                     <li>
                       体型系数：{preview.sizeFactor} · 生长纹：{preview.growthRing}
                     </li>
+                    <li>
+                      稀有度：{preview.rarityLabel} · 品相：{preview.quality.toFixed(1)}
+                    </li>
                   </ul>
                 </div>
               ) : null}
             </article>
 
             <article className="card">
-              <h2>P2 经济闭环</h2>
+              <h2>P3 基因与品相</h2>
               <ul className="checklist">
-                <li className="done">货币 / 口碑 / 每日行情</li>
-                <li className="done">买料 → 加工 → 投喂 → 出售</li>
-                <li className="done">冰柜容量与腐坏、升级</li>
-                <li className="done">10 物种图鉴与受保护物种禁售</li>
-                <li className="done">第 2 套生态箱：雨林缸</li>
+                <li className="done">根代码决定全部外观基因</li>
+                <li className="done">孵化温控 TSD（26–33℃）</li>
+                <li className="done">品相评分与五档稀有度鉴定</li>
+                <li className="done">白化 / 错甲 / 四种纹样接入 3D</li>
+                <li className="done">本地根代码校验与收藏</li>
               </ul>
               <p className="save-meta">
-                当前第 {pet.day ?? 0} 天 · 金币 {formatCoins(pet.cash ?? 0)} · 口碑{' '}
-                {(pet.reputation ?? 0).toFixed(1)} · 冰柜 {econ?.freezer.level ?? 1} 级
+                当前物种 {selectedSpecies.names.zh} · 根代码 {preview?.code ?? '推导中…'}
               </p>
+              <button type="button" onClick={() => setView('genetics')}>
+                去基因页孵化与鉴定
+              </button>
             </article>
           </aside>
         </main>

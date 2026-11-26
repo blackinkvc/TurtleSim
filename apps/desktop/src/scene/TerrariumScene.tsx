@@ -1,5 +1,5 @@
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { antialiasFor, dprFor, shadowsFor, type Quality } from '../lib/quality';
@@ -7,6 +7,19 @@ import { PerfProbe, type PerfStats } from './PerfProbe';
 
 export type TurtleAction = 'idle' | 'eat' | 'walk' | 'bask';
 export type TerrariumKit = 'aquatic' | 'rainforest';
+export type CameraFocus = 'wide' | 'closeup';
+
+/** 由根代码推导出的外观参数；未连接内核时传 null 使用物种默认外观。 */
+export interface GenomeLook {
+  pattern: string;
+  hue: number;
+  saturation: number;
+  lightness: number;
+  extraScute: boolean;
+  albino: boolean;
+  sizeFactor: number;
+  growthRing: number;
+}
 
 interface TerrariumSceneProps {
   quality: Quality;
@@ -16,6 +29,8 @@ interface TerrariumSceneProps {
   action?: TurtleAction;
   kit?: TerrariumKit;
   petVisible?: boolean;
+  genome?: GenomeLook | null;
+  focus?: CameraFocus;
 }
 
 interface TurtleStyle {
@@ -335,12 +350,91 @@ function hexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: 
   ctx.closePath();
 }
 
-/** 用 Canvas 画一张甲壳贴图：分块甲片 + 缝隙 + 高光，营造宝可梦 UNITE 式的风格化质感。 */
-function makeShellTexture(species: string): THREE.CanvasTexture | null {
-  const cached = shellTextures.get(species);
+/** 在 sRGB 空间做色相/饱和度/明度偏移，返回 CSS 颜色。 */
+function shiftHex(hex: string, hueShift: number, satScale: number, lightDelta: number): string {
+  const color = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  color.getHSL(hsl, THREE.SRGBColorSpace);
+  color.setHSL(
+    (hsl.h + hueShift + 1) % 1,
+    Math.min(1, Math.max(0, hsl.s * satScale)),
+    Math.min(0.96, Math.max(0.04, hsl.l + lightDelta)),
+    THREE.SRGBColorSpace,
+  );
+  return `#${color.getHexString(THREE.SRGBColorSpace)}`;
+}
+
+/** 基因着色：白化走奶白配色，其余按色相/饱和/明度整体偏移。 */
+function shiftPalette(palette: ShellPalette, look: GenomeLook | null): ShellPalette {
+  if (!look) return palette;
+  if (look.albino) {
+    return {
+      base: '#e6d6ba',
+      plateA: '#fcf4e4',
+      plateB: '#f2e5cb',
+      seam: '#c7ab86',
+      accent: '#ffdcb4',
+      stripes: false,
+      rings: true,
+    };
+  }
+  const hue = look.hue;
+  const sat = 0.82 + look.saturation * 0.55;
+  const light = (look.lightness - 0.4) * 0.34;
+  return {
+    base: shiftHex(palette.base, hue, sat, light * 0.6),
+    plateA: shiftHex(palette.plateA, hue, sat, light),
+    plateB: shiftHex(palette.plateB, hue, sat, light * 0.9),
+    seam: shiftHex(palette.seam, hue, 0.9, light * 0.4),
+    accent: shiftHex(palette.accent, hue, sat, light * 0.8),
+    stripes: palette.stripes,
+    rings: palette.rings,
+  };
+}
+
+function tintHex(hex: string, look: GenomeLook | null): string {
+  if (!look) return hex;
+  if (look.albino) return '#f0d5c4';
+  return shiftHex(hex, look.hue, 0.86 + look.saturation * 0.3, (look.lightness - 0.4) * 0.16);
+}
+
+/** 稳定的本地伪随机，保证纹样贴图每次生成一致。 */
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function speciesSeed(species: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < species.length; index += 1) {
+    hash ^= species.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/** 用 Canvas 画一张甲壳贴图：分块甲片 + 缝隙 + 高光 + 基因纹样。 */
+function makeShellTexture(species: string, look: GenomeLook | null): THREE.CanvasTexture | null {
+  const pattern = look?.pattern ?? 'species';
+  const cacheKey = [
+    species,
+    pattern,
+    look?.albino ? 'albino' : 'normal',
+    Math.round((look?.hue ?? 0) * 100),
+    Math.round((look?.saturation ?? 0.5) * 100),
+    Math.round((look?.lightness ?? 0.4) * 100),
+  ].join(':');
+  const cached = shellTextures.get(cacheKey);
   if (cached) return cached;
 
-  const palette = SHELL_PALETTES[species] ?? SHELL_PALETTES.mauremys_reevesii;
+  const basePalette = SHELL_PALETTES[species] ?? SHELL_PALETTES.mauremys_reevesii;
+  const palette = shiftPalette(basePalette, look);
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -350,48 +444,80 @@ function makeShellTexture(species: string): THREE.CanvasTexture | null {
   ctx.fillStyle = palette.base;
   ctx.fillRect(0, 0, 512, 512);
 
-  const glow = ctx.createRadialGradient(256, 190, 30, 256, 240, 330);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+  const glow = ctx.createRadialGradient(256, 180, 30, 256, 240, 340);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
   glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 512, 512);
 
-  if (palette.stripes) {
-    ctx.strokeStyle = 'rgba(217, 224, 106, 0.5)';
-    ctx.lineWidth = 5;
-    for (let index = 0; index < 24; index += 1) {
-      const angle = (Math.PI * 2 * index) / 24;
+  // 底纹：放射纹从中心发散，同心纹在甲片上画圈，其余留白给甲片本身
+  const drawRadial = pattern === 'radial' || (pattern === 'species' && palette.stripes);
+  if (drawRadial) {
+    ctx.strokeStyle = 'rgba(255, 248, 214, 0.42)';
+    ctx.lineWidth = 6;
+    for (let index = 0; index < 28; index += 1) {
+      const angle = (Math.PI * 2 * index) / 28;
       ctx.beginPath();
       ctx.moveTo(256, 256);
-      ctx.lineTo(256 + Math.cos(angle) * 340, 256 + Math.sin(angle) * 340);
+      ctx.lineTo(256 + Math.cos(angle) * 380, 256 + Math.sin(angle) * 380);
       ctx.stroke();
     }
   }
 
-  // 密铺甲片：先全部填色，再统一描缝，避免后画的甲片盖住缝隙
   const centers = scuteCenters();
 
+  // 密铺甲片：先全部填色，再统一描缝，避免后画的甲片盖住缝隙
   centers.forEach(([cx, cy], index) => {
     hexPath(ctx, cx, cy, SCUTE_RADIUS);
     ctx.fillStyle = index % 2 === 0 ? palette.plateA : palette.plateB;
     ctx.fill();
   });
 
+  // 大理石纹：在甲片上叠加不规则色块
+  if (pattern === 'marbled') {
+    const random = mulberry32(speciesSeed(species) ^ 0x9e3779b9);
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    for (let index = 0; index < 46; index += 1) {
+      const cx = random() * 512;
+      const cy = random() * 512;
+      const rx = 16 + random() * 42;
+      const ry = 10 + random() * 26;
+      ctx.fillStyle = index % 3 === 0 ? palette.accent : palette.plateB;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   centers.forEach(([cx, cy], index) => {
     // 每块甲片内侧一道柔和渐亮，读起来像鼓起的角质
     const sheen = ctx.createRadialGradient(cx - 20, cy - 24, 8, cx, cy, SCUTE_RADIUS);
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
     sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = sheen;
     hexPath(ctx, cx, cy, SCUTE_RADIUS);
     ctx.fill();
 
-    if (palette.rings) {
-      ctx.strokeStyle = 'rgba(224, 203, 99, 0.35)';
+    if (pattern === 'concentric' || (pattern === 'species' && palette.rings)) {
+      ctx.strokeStyle = 'rgba(255, 240, 186, 0.42)';
       ctx.lineWidth = 4;
       for (let ring = 1; ring <= 2; ring += 1) {
         ctx.beginPath();
         ctx.ellipse(cx, cy, 24 * ring, 18 * ring, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    if (pattern === 'reticulated') {
+      ctx.strokeStyle = 'rgba(24, 20, 14, 0.52)';
+      ctx.lineWidth = 3.4;
+      for (let vertex = 0; vertex < 6; vertex += 1) {
+        const angle = (Math.PI / 3) * vertex + Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(angle) * SCUTE_RADIUS, cy + Math.sin(angle) * SCUTE_RADIUS * 0.9);
         ctx.stroke();
       }
     }
@@ -411,7 +537,7 @@ function makeShellTexture(species: string): THREE.CanvasTexture | null {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  shellTextures.set(species, texture);
+  shellTextures.set(cacheKey, texture);
   return texture;
 }
 
@@ -423,6 +549,8 @@ export function TerrariumScene({
   action = 'idle',
   kit = 'aquatic',
   petVisible = true,
+  genome = null,
+  focus = 'wide',
 }: TerrariumSceneProps) {
   const background = kit === 'rainforest' ? '#101710' : '#161a15';
   const fogNear = kit === 'rainforest' ? 6.5 : 7;
@@ -454,21 +582,72 @@ export function TerrariumScene({
 
       <Table />
       <Terrarium kit={kit} />
-      {petVisible ? <Turtle species={species} action={action} onFeed={onFeed} /> : null}
+      {petVisible ? (
+        <Turtle species={species} action={action} onFeed={onFeed} genome={genome} />
+      ) : null}
 
       <OrbitControls
         makeDefault
         target={[0.2, 0.7, 0.15]}
         enablePan={false}
-        minDistance={2.2}
+        minDistance={1.2}
         maxDistance={6.5}
         minPolarAngle={0.35}
         maxPolarAngle={Math.PI / 2 - 0.06}
       />
+      <CameraRig focus={focus} />
 
       <PerfProbe onSample={onPerf} />
     </Canvas>
   );
+}
+
+/** 全景 / 微距两档机位，切换时平滑过渡，之后交还给环绕控制。 */
+function CameraRig({ focus }: { focus: CameraFocus }) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as unknown as {
+    target: THREE.Vector3;
+    update: () => void;
+  } | null;
+
+  const preset = useMemo(
+    () =>
+      focus === 'closeup'
+        ? {
+            position: new THREE.Vector3(1.42, 1.02, 1.62),
+            target: new THREE.Vector3(0.55, 0.62, 0.18),
+          }
+        : {
+            position: new THREE.Vector3(2.9, 2.0, 3.45),
+            target: new THREE.Vector3(0.2, 0.7, 0.15),
+          },
+    [focus],
+  );
+
+  const from = useRef(new THREE.Vector3());
+  const fromTarget = useRef(new THREE.Vector3());
+  const progress = useRef(1);
+  const lastFocus = useRef(focus);
+
+  useFrame((_, delta) => {
+    if (!controls) return;
+    if (lastFocus.current !== focus) {
+      lastFocus.current = focus;
+      from.current.copy(camera.position);
+      fromTarget.current.copy(controls.target);
+      progress.current = 0;
+    }
+    if (progress.current >= 1) return;
+
+    progress.current = Math.min(1, progress.current + delta / 0.85);
+    const t = progress.current;
+    const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    camera.position.lerpVectors(from.current, preset.position, eased);
+    controls.target.lerpVectors(fromTarget.current, preset.target, eased);
+    controls.update();
+  });
+
+  return null;
 }
 
 function Table() {
@@ -535,7 +714,7 @@ function Terrarium({ kit }: { kit: TerrariumKit }) {
       <Plant position={[-0.9, -0.3, -0.52]} />
       <Plant position={[-0.68, -0.3, 0.54]} />
       <Plant position={[0.98, -0.18, 0.52]} />
-      <Plant position={[-0.2, -0.3, 0.62]} />
+      <Plant position={[-0.58, -0.3, 0.68]} />
     </group>
   );
 }
@@ -617,8 +796,8 @@ function RainforestTerrarium() {
       </mesh>
 
       <Fern position={[-0.88, -0.33, -0.55]} scale={1.15} />
-      <Fern position={[0.36, -0.33, 0.5]} scale={0.9} />
-      <Fern position={[1.0, -0.3, 0.5]} scale={0.75} />
+      <Fern position={[-0.9, -0.33, 0.16]} scale={0.9} />
+      <Fern position={[1.05, -0.3, -0.35]} scale={0.75} />
       <Plant position={[-1.02, -0.33, 0.2]} />
       <Plant position={[0.02, -0.33, -0.62]} />
 
@@ -766,24 +945,75 @@ function BaskingLamp() {
  * 宝可梦 UNITE 式风格化龟：头身比放大、甲片贴图 + 清漆高光、夸张大眼与高光点、
  * 粗壮四肢与爪尖，整体保持一个清晰有力的剪影。
  */
+const BASE_SCALE = 0.74;
+
 function Turtle({
   species,
   action,
   onFeed,
+  genome,
 }: {
   species: string;
   action: TurtleAction;
   onFeed?: () => void;
+  genome?: GenomeLook | null;
 }) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
-  const legs = useRef<(THREE.Mesh | null)[]>([]);
+  const tail = useRef<THREE.Group>(null);
+  const legs = useRef<(THREE.Group | null)[]>([]);
 
   const style = TURTLE_STYLES[species] ?? TURTLE_STYLES.mauremys_reevesii;
-  const shellMap = useMemo(() => makeShellTexture(species), [species]);
-  const shellBump = useMemo(() => makeShellBump(), []);
-  const skinBump = useMemo(() => makeSkinBump(), []);
+  const look = genome ?? null;
+  const albino = look?.albino ?? false;
+  const extraScute = look?.extraScute ?? false;
+  const sizeFactor = look?.sizeFactor ?? 1;
+
+  const shellMap = useMemo(() => makeShellTexture(species, look), [species, look]);
+  const shellBump = useMemo(makeShellBump, []);
+  const skinBump = useMemo(makeSkinBump, []);
+
+  const palette = SHELL_PALETTES[species] ?? SHELL_PALETTES.mauremys_reevesii;
+  const shifted = useMemo(() => shiftPalette(palette, look), [palette, look]);
+  const colors = useMemo(
+    () => ({
+      skin: albino ? '#f0d4c2' : tintHex(style.skin, look),
+      rim: albino ? '#ffe7c4' : tintHex(style.rim, look),
+      belly: albino ? '#fff9ee' : tintHex(style.belly, look),
+      plateA: shifted.plateA,
+      plateB: shifted.plateB,
+      seam: shifted.seam,
+      accent: shifted.accent,
+      ear: style.ear ? tintHex(style.ear, look) : null,
+      iris: albino ? '#c0392f' : '#241d16',
+      eyeWhite: albino ? '#fff0e8' : '#fdf8ea',
+    }),
+    [albino, look, shifted, style],
+  );
+
+  const widthScale = Math.min(1.35, Math.max(0.78, style.width / 0.34));
+  const domeScale = Math.min(1.4, Math.max(0.72, style.dome / 0.22));
+  const shellW = 0.27 * widthScale;
+  const shellH = 0.19 * domeScale;
+  const shellL = 0.36;
+  const groupScale = BASE_SCALE * sizeFactor;
+
+  const yOnDome = (x: number, z: number) =>
+    shellH * Math.sqrt(Math.max(0, 1 - (x / shellW) ** 2 - (z / shellL) ** 2)) * 0.97 + 0.012;
+
+  const vertebral = [-0.16, -0.08, 0, 0.08, 0.16].map((z) => ({
+    z,
+    y: yOnDome(0, z),
+    tilt: Math.atan2(z, shellL) * 0.72,
+  }));
+
+  const limbs = [
+    { key: 'fl', pos: [0.225, -0.055, -0.16], yaw: 0.34, side: 1 },
+    { key: 'fr', pos: [-0.225, -0.055, -0.16], yaw: -0.34, side: -1 },
+    { key: 'bl', pos: [0.2, -0.055, 0.195], yaw: 0.2, side: 1 },
+    { key: 'br', pos: [-0.2, -0.055, 0.195], yaw: -0.2, side: -1 },
+  ] as const;
 
   useFrame(({ clock }, delta) => {
     const turtle = root.current;
@@ -814,34 +1044,39 @@ function Turtle({
 
     turtle.position.x += (targetX - turtle.position.x) * ease;
     turtle.position.z += (targetZ - turtle.position.z) * ease;
-    turtle.position.y = 0.48 + bob;
+    turtle.position.y = 0.535 + bob;
     turtle.rotation.y += shortestAngle(targetYaw - turtle.rotation.y) * ease;
 
     if (body.current) {
-      const targetTilt = action === 'bask' ? -0.14 : action === 'eat' ? 0.08 : 0;
+      const targetTilt = action === 'bask' ? -0.12 : action === 'eat' ? 0.07 : 0;
       body.current.rotation.x += (targetTilt - body.current.rotation.x) * ease;
-      body.current.rotation.z = Math.sin(t * 0.9) * 0.014;
+      body.current.rotation.z = Math.sin(t * 0.9) * 0.012;
     }
 
     if (head.current) {
       const node = head.current;
-      let headZ = -0.37;
-      let headY = 0.12;
+      let headZ = -0.4;
+      let headY = 0.1;
       if (action === 'eat') {
         const bite = Math.max(0, Math.sin(t * 6));
-        headZ = -0.37 - bite * 0.08;
-        headY = 0.12 - bite * 0.05;
+        headZ = -0.4 - bite * 0.075;
+        headY = 0.1 - bite * 0.045;
       } else if (action === 'bask') {
-        headZ = -0.41;
-        headY = 0.2;
+        headZ = -0.44;
+        headY = 0.17;
       } else if (action === 'walk') {
-        headZ = -0.37 + Math.sin(t * 4) * 0.015;
-        headY = 0.125;
+        headZ = -0.4 + Math.sin(t * 4) * 0.014;
+        headY = 0.105;
       }
       node.position.z += (headZ - node.position.z) * ease;
       node.position.y += (headY - node.position.y) * ease;
-      node.rotation.z = Math.sin(t * 0.9) * 0.05;
-      node.rotation.x = action === 'eat' ? Math.sin(t * 6) * 0.12 : 0;
+      node.rotation.z = Math.sin(t * 0.9) * 0.045;
+      node.rotation.x = action === 'eat' ? Math.sin(t * 6) * 0.1 : 0;
+    }
+
+    if (tail.current) {
+      tail.current.rotation.y = Math.sin(t * 1.4) * 0.22;
+      tail.current.rotation.x = action === 'walk' ? Math.sin(t * 3) * 0.08 : 0;
     }
 
     legs.current.forEach((leg, index) => {
@@ -855,8 +1090,8 @@ function Turtle({
   return (
     <group
       ref={root}
-      position={[0.55, 0.48, 0.18]}
-      scale={1.0}
+      position={[0.55, 0.535, 0.18]}
+      scale={groupScale}
       onClick={(event) => {
         event.stopPropagation();
         onFeed?.();
@@ -870,109 +1105,148 @@ function Turtle({
     >
       <group ref={body}>
         {/* 腹甲 */}
-        <mesh position={[0, -0.05, 0]} scale={[0.3, 0.07, 0.25]}>
-          <sphereGeometry args={[1, 20, 12]} />
-          <meshStandardMaterial color={style.belly} roughness={0.85} />
+        <mesh position={[0, -0.05, 0.01]} scale={[shellW * 0.82, 0.036, shellL * 0.86]}>
+          <sphereGeometry args={[1, 24, 16]} />
+          <meshStandardMaterial color={colors.belly} roughness={0.85} />
         </mesh>
+        {[-0.11, 0, 0.11].map((z) => (
+          <mesh key={`seam-${z}`} position={[0, -0.082, z]} scale={[shellW * 0.95, 0.012, 0.005]}>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color={shifted.seam} roughness={0.9} />
+          </mesh>
+        ))}
 
         {/* 背甲：贴图分块 + 凹凸 + 清漆高光 */}
-        <mesh position={[0, 0.06, 0]} scale={[style.width, style.dome, 0.3]} castShadow>
+        <mesh position={[0, 0, 0]} scale={[shellW, shellH, shellL]} castShadow>
           <sphereGeometry args={[1, 44, 30]} />
           <meshPhysicalMaterial
             map={shellMap ?? undefined}
             bumpMap={shellBump ?? undefined}
-            bumpScale={0.04}
-            color={shellMap ? '#ffffff' : style.shell}
-            roughness={0.5}
-            clearcoat={0.45}
-            clearcoatRoughness={0.3}
+            bumpScale={0.048}
+            color={shellMap ? '#ffffff' : shifted.plateA}
+            roughness={0.42}
+            clearcoat={0.62}
+            clearcoatRoughness={0.24}
             metalness={0}
           />
         </mesh>
 
         {/* 甲缘 */}
-        <mesh position={[0, 0.012, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.84, 1]}>
-          <torusGeometry args={[style.width * 0.9, style.margin ? 0.036 : 0.028, 12, 48]} />
-          <meshStandardMaterial color={style.rim} roughness={0.5} />
+        <mesh position={[0, -0.012, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, shellL / shellW, 1]}>
+          <torusGeometry args={[shellW * 0.99, style.margin ? 0.03 : 0.024, 10, 56]} />
+          <meshStandardMaterial color={colors.rim} roughness={0.5} />
         </mesh>
 
-        {/* 中华草龟的三条纵棱 */}
-        {style.keels
-          ? [-0.1, 0, 0.1].map((x) => (
-              <mesh key={x} position={[x, style.dome * 0.82, 0]} scale={[0.028, 0.022, 0.27]}>
-                <sphereGeometry args={[1, 14, 8]} />
-                <meshStandardMaterial color={style.rim} roughness={0.6} />
+        {/* 椎甲：沿背脊排布的独立甲片，微凸贴合甲面 */}
+        {vertebral.map((plate) => (
+          <mesh
+            key={`v-${plate.z}`}
+            position={[0, plate.y - 0.014, plate.z]}
+            rotation={[plate.tilt * 0.35, 0, 0]}
+          >
+            <cylinderGeometry args={[0.052, 0.048, 0.006, 6]} />
+            <meshStandardMaterial color={colors.plateB} roughness={0.55} />
+          </mesh>
+        ))}
+
+        {/* 错甲：多出的不规则甲片 */}
+        {extraScute
+          ? [
+              [0.055, -0.15, 0.05],
+              [-0.05, 0.02, 0.045],
+              [0.06, 0.16, 0.038],
+            ].map(([x, z, radius]) => (
+              <mesh
+                key={`x-${z}`}
+                position={[x, yOnDome(x, z) - 0.003, z]}
+                rotation={[Math.atan2(z, shellL) * 0.3, 0, 0]}
+              >
+                <cylinderGeometry args={[radius, radius * 0.9, 0.008, 6]} />
+                <meshStandardMaterial color={colors.accent} roughness={0.52} />
               </mesh>
             ))
           : null}
 
-        {/* 脖子：向前上方伸出，让头脱离壳沿 */}
-        <mesh position={[0, 0.1, -0.29]} rotation={[0.45, 0, 0]} scale={[0.075, 0.072, 0.16]}>
-          <sphereGeometry args={[1, 20, 14]} />
+        {/* 纵棱：用贴图与甲片表达，避免几何棱条破坏轮廓 */}
+
+        {/* 颈 */}
+        <mesh position={[0, 0.075, -0.3]} rotation={[0.5, 0, 0]} scale={[0.08, 0.078, 0.17]} castShadow>
+          <sphereGeometry args={[1, 24, 16]} />
           <meshStandardMaterial
-            color={style.skin}
-            roughness={0.7}
+            color={colors.skin}
+            roughness={0.66}
             bumpMap={skinBump ?? undefined}
             bumpScale={0.006}
           />
         </mesh>
 
-        {/* 颈部皱褶 */}
-        {[-0.225, -0.258].map((z) => (
-          <mesh key={z} position={[0, 0.093, z]} rotation={[Math.PI / 2 - 0.3, 0, 0]} scale={[1, 0.86, 1]}>
-            <torusGeometry args={[0.058, 0.007, 6, 20]} />
-            <meshStandardMaterial color={style.skin} roughness={0.75} />
+        {/* 颈褶 */}
+        {[0, 1, 2].map((index) => (
+          <mesh
+            key={`wrinkle-${index}`}
+            position={[0, 0.088 - index * 0.018, -0.31 - index * 0.032]}
+            rotation={[Math.PI / 2 - 0.45, 0, 0]}
+            scale={[1, 0.88, 1]}
+          >
+            <torusGeometry args={[0.06 - index * 0.003, 0.0065, 6, 22]} />
+            <meshStandardMaterial color={colors.skin} roughness={0.72} />
           </mesh>
         ))}
 
         {/* 头 */}
-        <group ref={head} position={[0, 0.12, -0.37]}>
-          <mesh scale={[0.115, 0.11, 0.13]}>
+        <group ref={head} position={[0, 0.1, -0.4]}>
+          <mesh position={[0, 0, -0.035]} scale={[0.105, 0.098, 0.118]} castShadow>
             <sphereGeometry args={[1, 32, 24]} />
             <meshStandardMaterial
-              color={style.skin}
-              roughness={0.62}
+              color={colors.skin}
+              roughness={0.58}
               bumpMap={skinBump ?? undefined}
-              bumpScale={0.005}
+              bumpScale={0.0045}
             />
           </mesh>
 
           {/* 吻部 */}
-          <mesh position={[0, -0.025, -0.095]} scale={[0.072, 0.058, 0.062]}>
+          <mesh position={[0, -0.034, -0.152]} scale={[0.062, 0.05, 0.06]}>
             <sphereGeometry args={[1, 22, 16]} />
-            <meshStandardMaterial color={style.skin} roughness={0.6} />
+            <meshStandardMaterial color={colors.skin} roughness={0.58} />
+          </mesh>
+
+          {/* 下颚 */}
+          <mesh position={[0, -0.072, -0.135]} scale={[0.055, 0.026, 0.058]}>
+            <sphereGeometry args={[1, 20, 14]} />
+            <meshStandardMaterial color={colors.skin} roughness={0.62} />
           </mesh>
 
           {/* 鼻孔 */}
-          {[0.016, -0.016].map((x) => (
-            <mesh key={x} position={[x, -0.028, -0.152]}>
-              <sphereGeometry args={[0.006, 8, 6]} />
+          {[0.014, -0.014].map((x) => (
+            <mesh key={x} position={[x, -0.03, -0.207]}>
+              <sphereGeometry args={[0.0055, 8, 6]} />
               <meshStandardMaterial color="#3a2f23" roughness={0.8} />
             </mesh>
           ))}
 
-          {/* 大眼：眼白 + 虹膜 + 双高光 */}
+          {/* 大眼：眼白 + 虹膜 + 双高光 + 眼睑 */}
           {[1, -1].map((side) => (
-            <group key={side} position={[side * 0.068, 0.042, -0.058]}>
-              <mesh scale={[0.04, 0.047, 0.034]}>
+            <group key={side} position={[side * 0.06, 0.026, -0.112]}>
+              <mesh scale={[0.033, 0.04, 0.027]}>
+                <sphereGeometry args={[1, 20, 16]} />
+                <meshStandardMaterial color={colors.eyeWhite} roughness={0.28} />
+              </mesh>
+              <mesh position={[0, -0.002, -0.021]} scale={[0.02, 0.027, 0.016]}>
                 <sphereGeometry args={[1, 18, 14]} />
-                <meshStandardMaterial color="#fdf8ea" roughness={0.3} />
+                <meshStandardMaterial color={colors.iris} roughness={0.14} />
               </mesh>
-              <mesh position={[0, -0.002, -0.024]} scale={[0.024, 0.03, 0.019]}>
-                <sphereGeometry args={[1, 16, 12]} />
-                <meshStandardMaterial color="#201a14" roughness={0.15} />
-              </mesh>
-              <mesh position={[side * 0.008, 0.011, -0.037]}>
-                <sphereGeometry args={[0.009, 10, 8]} />
+              <mesh position={[side * 0.007, 0.011, -0.032]}>
+                <sphereGeometry args={[0.008, 10, 8]} />
                 <meshStandardMaterial
                   color="#ffffff"
                   emissive="#ffffff"
-                  emissiveIntensity={1.4}
+                  emissiveIntensity={1.5}
                   roughness={0.1}
                 />
               </mesh>
-              <mesh position={[side * -0.007, -0.01, -0.038]}>
-                <sphereGeometry args={[0.005, 8, 6]} />
+              <mesh position={[side * -0.006, -0.01, -0.033]}>
+                <sphereGeometry args={[0.0042, 8, 6]} />
                 <meshStandardMaterial
                   color="#ffffff"
                   emissive="#ffffff"
@@ -980,107 +1254,107 @@ function Turtle({
                   roughness={0.1}
                 />
               </mesh>
+              {/* 上眼睑 + 眉脊 */}
+              <mesh
+                position={[0, 0.033, -0.006]}
+                rotation={[0.35, 0, side * -0.18]}
+                scale={[0.04, 0.016, 0.03]}
+              >
+                <sphereGeometry args={[1, 16, 12]} />
+                <meshStandardMaterial color={colors.skin} roughness={0.6} />
+              </mesh>
             </group>
           ))}
 
           {/* 微笑 */}
-          <mesh position={[0, -0.058, -0.117]} rotation={[0.2, 0, Math.PI]}>
-            <torusGeometry args={[0.028, 0.006, 8, 20, Math.PI]} />
-            <meshStandardMaterial color="#3a2f23" roughness={0.6} />
+          <mesh position={[0, -0.074, -0.194]} rotation={[0.42, 0, Math.PI]}>
+            <torusGeometry args={[0.025, 0.0035, 6, 20, Math.PI]} />
+            <meshStandardMaterial color="#5b4632" roughness={0.6} />
           </mesh>
 
-          {/* 下颌线 */}
-          <mesh position={[0, -0.078, -0.086]} rotation={[1.35, 0, 0]} scale={[1, 0.7, 1]}>
-            <torusGeometry args={[0.044, 0.005, 6, 24]} />
-            <meshStandardMaterial color={style.skin} roughness={0.7} />
-          </mesh>
-
-          {/* 红耳龟的耳斑 */}
-          {style.ear ? (
-            <>
-              <mesh position={[0.1, 0.03, 0.012]} rotation={[0, 0.2, -0.2]}>
-                <sphereGeometry args={[0.028, 14, 10]} />
-                <meshStandardMaterial color={style.ear} roughness={0.55} />
-              </mesh>
-              <mesh position={[-0.1, 0.03, 0.012]} rotation={[0, -0.2, 0.2]}>
-                <sphereGeometry args={[0.028, 14, 10]} />
-                <meshStandardMaterial color={style.ear} roughness={0.55} />
-              </mesh>
-            </>
-          ) : null}
-
-          {/* 草龟/黄缘的浅色头纹 */}
-          {!style.ear ? (
+          {/* 红耳龟耳斑 / 草龟黄纹 */}
+          {colors.ear ? (
             <>
               <mesh
-                position={[0.088, 0.022, -0.04]}
-                rotation={[0, 0.5, 0]}
-                scale={[0.011, 0.019, 0.055]}
+                position={[0.096, 0.016, -0.075]}
+                rotation={[0, 0.3, -0.2]}
+                scale={[0.016, 0.024, 0.03]}
               >
-                <sphereGeometry args={[1, 10, 8]} />
-                <meshStandardMaterial color={style.rim} roughness={0.6} />
+                <sphereGeometry args={[1, 14, 10]} />
+                <meshStandardMaterial color={colors.ear} roughness={0.55} />
               </mesh>
               <mesh
-                position={[-0.088, 0.022, -0.04]}
-                rotation={[0, -0.5, 0]}
-                scale={[0.011, 0.019, 0.055]}
+                position={[-0.096, 0.016, -0.075]}
+                rotation={[0, -0.3, 0.2]}
+                scale={[0.016, 0.024, 0.03]}
               >
-                <sphereGeometry args={[1, 10, 8]} />
-                <meshStandardMaterial color={style.rim} roughness={0.6} />
+                <sphereGeometry args={[1, 14, 10]} />
+                <meshStandardMaterial color={colors.ear} roughness={0.55} />
               </mesh>
             </>
-          ) : null}
+          ) : (
+            <>
+              <mesh
+                position={[0.094, 0.028, -0.09]}
+                rotation={[0, 0.45, 0]}
+                scale={[0.01, 0.017, 0.045]}
+              >
+                <sphereGeometry args={[1, 10, 8]} />
+                <meshStandardMaterial color={colors.rim} roughness={0.6} />
+              </mesh>
+              <mesh
+                position={[-0.094, 0.028, -0.09]}
+                rotation={[0, -0.45, 0]}
+                scale={[0.01, 0.017, 0.045]}
+              >
+                <sphereGeometry args={[1, 10, 8]} />
+                <meshStandardMaterial color={colors.rim} roughness={0.6} />
+              </mesh>
+            </>
+          )}
         </group>
 
-        {/* 四肢：粗壮胶囊 + 爪尖 */}
-        {(
-          [
-            [0.29, -0.05, -0.16, 0.3],
-            [-0.29, -0.05, -0.16, -0.3],
-            [0.26, -0.05, 0.17, 0.15],
-            [-0.26, -0.05, 0.17, -0.15],
-          ] as const
-        ).map(([x, y, z, splay], index) => (
-          <group key={`${x}-${z}`} position={[x, y, z]} rotation={[0, splay, 0]}>
-            <mesh
-              ref={(node) => {
-                legs.current[index] = node;
-              }}
-              rotation={[Math.PI / 2, 0, 0]}
-              castShadow
-            >
-              <capsuleGeometry args={[0.062, 0.12, 8, 18]} />
+        {/* 四肢：上臂 + 脚掌 + 三趾爪 */}
+        {limbs.map((limb, index) => (
+          <group
+            key={limb.key}
+            ref={(node) => {
+              legs.current[index] = node;
+            }}
+            position={[limb.pos[0], limb.pos[1], limb.pos[2]]}
+            rotation={[0, limb.yaw, 0]}
+          >
+            <mesh position={[0, -0.035, 0]} rotation={[0, 0, limb.side * 0.2]} castShadow>
+              <capsuleGeometry args={[0.052, 0.082, 6, 14]} />
               <meshStandardMaterial
-                color={style.skin}
-                roughness={0.7}
+                color={colors.skin}
+                roughness={0.66}
                 bumpMap={skinBump ?? undefined}
                 bumpScale={0.005}
               />
             </mesh>
-            {/* 关节球 */}
-            <mesh position={[0, 0.03, 0.06]} scale={[0.055, 0.05, 0.055]}>
-              <sphereGeometry args={[1, 14, 10]} />
-              <meshStandardMaterial color={style.skin} roughness={0.7} />
+            <mesh position={[0, -0.108, -0.02]} scale={[0.066, 0.03, 0.082]} castShadow>
+              <sphereGeometry args={[1, 18, 12]} />
+              <meshStandardMaterial color={colors.skin} roughness={0.68} />
             </mesh>
-            {/* 趾爪 */}
-            {[-0.034, 0, 0.034].map((toe) => (
-              <mesh key={toe} position={[toe, -0.075, -0.13]} rotation={[Math.PI / 2, 0, 0]}>
+            {[-0.036, 0, 0.036].map((toe) => (
+              <mesh key={toe} position={[toe, -0.116, -0.075]} rotation={[Math.PI / 2, 0, 0]}>
                 <coneGeometry args={[0.011, 0.036, 8]} />
-                <meshStandardMaterial color="#f3ead2" roughness={0.45} />
+                <meshStandardMaterial color="#f5ecd6" roughness={0.4} />
               </mesh>
             ))}
           </group>
         ))}
 
-        {/* 尾：分节，末端收尖 */}
-        <group position={[0, -0.02, 0.3]}>
-          <mesh scale={[0.05, 0.045, 0.07]} castShadow>
+        {/* 尾 */}
+        <group ref={tail} position={[0, -0.03, shellL * 0.96]}>
+          <mesh scale={[0.045, 0.038, 0.06]} castShadow>
             <sphereGeometry args={[1, 14, 10]} />
-            <meshStandardMaterial color={style.skin} roughness={0.7} />
+            <meshStandardMaterial color={colors.skin} roughness={0.7} />
           </mesh>
-          <mesh position={[0, 0, 0.07]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <coneGeometry args={[0.04, 0.11, 10]} />
-            <meshStandardMaterial color={style.skin} roughness={0.7} />
+          <mesh position={[0, -0.004, 0.072]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <coneGeometry args={[0.03, 0.09, 9]} />
+            <meshStandardMaterial color={colors.skin} roughness={0.7} />
           </mesh>
         </group>
       </group>

@@ -51,6 +51,25 @@ async function shot(name) {
   console.log(`${dir}/${name}.png`);
 }
 
+async function fullShot(name) {
+  const metrics = await send('Page.getLayoutMetrics');
+  const size = metrics.cssContentSize ?? metrics.contentSize;
+  const { data } = await send('Page.captureScreenshot', {
+    format: 'png',
+    fromSurface: true,
+    captureBeyondViewport: true,
+    clip: {
+      x: 0,
+      y: 0,
+      width: size.width,
+      height: Math.min(size.height, 2400),
+      scale: 1,
+    },
+  });
+  writeFileSync(`${dir}/${name}.png`, Buffer.from(data, 'base64'));
+  console.log(`${dir}/${name}.png`);
+}
+
 async function openTab(label) {
   await evaluate(
     `[...document.querySelectorAll('button.tab')].find((b) => b.textContent.includes('${label}')).click()`,
@@ -63,6 +82,13 @@ async function setKit(label) {
     `[...document.querySelectorAll('.kit-switch button')].find((b) => b.textContent.includes('${label}')).click()`,
   );
   await new Promise((resolve) => setTimeout(resolve, 2600));
+}
+
+async function setFocus(label) {
+  await evaluate(
+    `[...document.querySelectorAll('.focus-switch button')].find((b) => b.textContent.includes('${label}')).click()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1600));
 }
 
 async function openCodex() {
@@ -86,6 +112,9 @@ await send('Page.navigate', { url: 'http://localhost:5173/' });
 await new Promise((resolve) => setTimeout(resolve, 6000));
 
 await shot('terrarium-mauremys');
+await setFocus('特写');
+await shot('terrarium-closeup');
+await setFocus('全景');
 await setKit('雨林');
 await shot('terrarium-rainforest');
 await setKit('水龟');
@@ -95,6 +124,18 @@ const marketNote = await evaluate(
   `document.querySelector('.market .note')?.textContent ?? document.querySelector('.market h2')?.textContent ?? ''`,
 );
 console.log('market:', marketNote);
+await openTab('基因');
+await shot('genetics');
+await fullShot('genetics-full');
+await evaluate(
+  `(() => { const el = document.querySelector('.layout'); if (el) el.scrollTop = 620; return el ? el.scrollTop : -1; })()`,
+);
+await new Promise((resolve) => setTimeout(resolve, 500));
+await shot('genetics-lower');
+const geneticsNote = await evaluate(
+  `document.querySelector('.genetics .note')?.textContent ?? document.querySelector('.genetics h2')?.textContent ?? ''`,
+);
+console.log('genetics:', geneticsNote);
 await openCodex();
 await shot('codex');
 

@@ -43,6 +43,20 @@ const MIGRATIONS: &[&str] = &[
         has_pet       INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
     );",
+    // v3: P3 孵化档案与本地代码收藏。
+    "CREATE TABLE hatch_record (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        root_code  TEXT    NOT NULL,
+        species    TEXT    NOT NULL,
+        sex        TEXT    NOT NULL,
+        quality    REAL    NOT NULL,
+        rarity     TEXT    NOT NULL,
+        source     TEXT    NOT NULL DEFAULT 'hatch',
+        temp_c     REAL    NOT NULL,
+        days       INTEGER NOT NULL,
+        humidity   REAL    NOT NULL,
+        created_at INTEGER NOT NULL
+    );",
 ];
 
 pub struct Saved {
@@ -50,6 +64,35 @@ pub struct Saved {
     pub env: Environment,
     pub economy: Economy,
     pub updated_at: u64,
+}
+
+/// 一条孵化 / 收藏记录。
+#[derive(Debug, Clone, PartialEq)]
+pub struct HatchRow {
+    pub id: i64,
+    pub root_code: String,
+    pub species: String,
+    pub sex: String,
+    pub quality: f32,
+    pub rarity: String,
+    pub source: String,
+    pub temp_c: f32,
+    pub days: u32,
+    pub humidity: f32,
+    pub created_at: u64,
+}
+
+/// 新增记录的入参；时间戳由本层写入。
+pub struct NewHatch<'a> {
+    pub root_code: &'a str,
+    pub species: &'a str,
+    pub sex: &'a str,
+    pub quality: f32,
+    pub rarity: &'a str,
+    pub source: &'a str,
+    pub temp_c: f32,
+    pub days: u32,
+    pub humidity: f32,
 }
 
 pub struct Store {
@@ -251,6 +294,78 @@ impl Store {
 
         Ok(Some(saved))
     }
+
+    /// 追加一条孵化 / 导入记录并返回落库后的完整行。
+    pub fn add_hatch(&self, record: &NewHatch<'_>) -> Result<HatchRow, String> {
+        let created_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|err| err.to_string())?
+            .as_secs();
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO hatch_record
+                (root_code, species, sex, quality, rarity, source, temp_c, days, humidity, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            rusqlite::params![
+                record.root_code,
+                record.species,
+                record.sex,
+                record.quality,
+                record.rarity,
+                record.source,
+                record.temp_c,
+                record.days as i64,
+                record.humidity,
+                created_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+
+        Ok(HatchRow {
+            id: conn.last_insert_rowid(),
+            root_code: record.root_code.to_string(),
+            species: record.species.to_string(),
+            sex: record.sex.to_string(),
+            quality: record.quality,
+            rarity: record.rarity.to_string(),
+            source: record.source.to_string(),
+            temp_c: record.temp_c,
+            days: record.days,
+            humidity: record.humidity,
+            created_at,
+        })
+    }
+
+    /// 最近 limit 条记录，新记录在前。
+    pub fn list_hatches(&self, limit: u32) -> Result<Vec<HatchRow>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, root_code, species, sex, quality, rarity, source,
+                        temp_c, days, humidity, created_at
+                 FROM hatch_record ORDER BY id DESC LIMIT ?1",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map([limit as i64], |row| {
+                Ok(HatchRow {
+                    id: row.get(0)?,
+                    root_code: row.get(1)?,
+                    species: row.get(2)?,
+                    sex: row.get(3)?,
+                    quality: row.get(4)?,
+                    rarity: row.get(5)?,
+                    source: row.get(6)?,
+                    temp_c: row.get(7)?,
+                    days: row.get::<_, i64>(8)? as u32,
+                    humidity: row.get(9)?,
+                    created_at: row.get::<_, i64>(10)? as u64,
+                })
+            })
+            .map_err(db_err)?;
+
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
 }
 
 fn db_err(err: rusqlite::Error) -> String {
@@ -343,7 +458,7 @@ mod tests {
         }
 
         let store = Store::open(&path).expect("升级打开");
-        assert_eq!(store.schema_version(), 2);
+        assert_eq!(store.schema_version(), MIGRATIONS.len() as i64);
 
         let loaded = store.load().expect("读取").expect("应有存档");
         assert_eq!(loaded.pet.age_minutes, 900);
@@ -354,6 +469,37 @@ mod tests {
         store
             .save(&loaded.pet, &loaded.env, &loaded.economy)
             .expect("写入");
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hatch_records_roundtrip() {
+        let path = temp_path("hatch");
+        let store = Store::open(&path).expect("打开数据库");
+
+        let row = store
+            .add_hatch(&NewHatch {
+                root_code: "TS1-TEST0-TEST0-TEST0-TEST0",
+                species: "mauremys_reevesii",
+                sex: "female",
+                quality: 78.4,
+                rarity: "rare",
+                source: "hatch",
+                temp_c: 30.0,
+                days: 60,
+                humidity: 80.0,
+            })
+            .expect("写入孵化记录");
+        assert_eq!(row.id, 1);
+        assert!(row.created_at > 0);
+
+        let list = store.list_hatches(10).expect("读取孵化记录");
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].root_code, row.root_code);
+        assert_eq!(list[0].sex, "female");
+        assert_eq!(list[0].days, 60);
+        assert!((list[0].quality - 78.4).abs() < f32::EPSILON);
 
         let _ = std::fs::remove_file(&path);
     }

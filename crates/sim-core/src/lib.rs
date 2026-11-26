@@ -7,6 +7,7 @@
 
 pub mod economy;
 pub mod genome;
+pub mod incubation;
 pub mod pet;
 pub mod rng;
 pub mod root_code;
@@ -15,7 +16,15 @@ pub use economy::{
     adopt_cost, appraise, recipe_cost, Appraisal, DayReport, Economy, Ingredient, Receipt, Recipe,
     Stock, RECIPES,
 };
-pub use genome::{derive as derive_genome, Genome, ShellPattern};
+pub use genome::{
+    derive as derive_genome, quality_of, rarity_of, rarity_score, Genome, MorphOdds, Quality,
+    Rarity, ShellPattern, MORPH_ODDS,
+};
+pub use incubation::{
+    female_probability, hatch, inspect, HatchOutcome, Incubation, InspectLevel, Inspection, Sex,
+    IDEAL_DAYS, IDEAL_HUMIDITY, IDEAL_TEMP, MAX_DAYS, MAX_HUMIDITY, MAX_TEMP, MIN_DAYS,
+    MIN_HUMIDITY, MIN_TEMP,
+};
 pub use pet::{environment_ok, feed, tick, Environment, FeedResult, FoodKind, Pet, Snapshot};
 pub use root_code::{RootCode, RootCodeError};
 

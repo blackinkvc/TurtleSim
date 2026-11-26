@@ -1,10 +1,10 @@
 {
-  "task": "P1 建模重做 / 帧率验收",
-  "prompt": "截图每轮落盘；龟太大且太简略，按宝可梦 UNITE 风格重做并更精细",
-  "action": "风格化龟建模已完成，正在跑 1080p 低画质 10 分钟帧率验收",
-  "code": "TerrariumScene.tsx 密铺甲片贴图 + 凹凸 + 大眼细节",
-  "change": "缩小比例、头颈分离、爪尖/鼻孔/颈纹/尾节、每轮截图留档",
-  "tokens": 352000,
+  "task": "P1 验收 / 等待下一轮反馈",
+  "prompt": "截图每轮落盘；龟建模按宝可梦 UNITE 风格重做并更精细",
+  "action": "P1 验收通过：1080p 低画质 10 分钟 min 136 / avg 141.8 fps",
+  "code": "TerrariumScene.tsx 密铺甲片 + 凹凸 + 细节；acceptance.mjs",
+  "change": "原生窗口连续运行 2235 模拟分钟、存档 schema v1 自动落盘",
+  "tokens": 360000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

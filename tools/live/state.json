@@ -1,10 +1,10 @@
 {
-  "task": "P5 内容与动物保护 + 现实养龟手账 / P5.1 品相、执照考试与科普 / P5.2 地面接触物理",
-  "prompt": "地面的物理还是不对，乌龟直接在土里游了，按真实接触重做地面判定。",
-  "action": "移除每套件固定 groundY；给地面/水面网格加 contact 标记，龟按自身包围盒最低点 + 向下射线命中的最高支撑面贴地，陆地硬约束不下沉，水中按浮力缓沉",
-  "code": "apps/desktop/src/scene/TerrariumScene.tsx",
-  "change": "npm typecheck/test/build 全绿；6 套件截图复核：龟站立在陆台/腐殖土表面，脚爪贴地，无埋入土中；FPS 140+ 无退化",
-  "tokens": 1040000,
+  "task": "P5.3 图鉴重做：按品种与生命阶段建模",
+  "prompt": "图鉴做的完全不对，重做。龟的建模要按品种区分，大小也按品种体长来；不同生命状态和寿命阶段要有对应的外形和尺寸。",
+  "action": "新增 40 物种外观表（9 类 rig、配色/甲形/头颈/四肢/尾/纹样）与 4 生命阶段；抽离 TurtleModel 按品种与阶段建模；生态箱按成长度换算真实体长；图鉴改为物种列表 + 四阶段 3D 标本台 + 资料卡，删除 CSS 壳块",
+  "code": "apps/desktop/src/scene/speciesAppearance.ts, apps/desktop/src/scene/TurtleModel.tsx, apps/desktop/src/scene/TerrariumScene.tsx, apps/desktop/src/screens/Codex.tsx, apps/desktop/src/styles.css, apps/desktop/src/App.tsx, tools/capture_round.mjs",
+  "change": "npm typecheck/test/build 全绿（13 项测试）；10 个代表物种四阶段截图复核：幼体/亚成/成体/老年按体长比例分列，壳形、四肢、配色随品种不同；生态箱宠物按成长度缩放并贴地；FPS 140",
+  "tokens": 1180000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

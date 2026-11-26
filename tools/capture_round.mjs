@@ -96,11 +96,20 @@ async function setFocus(label) {
 
 async function openCodex() {
   await openTab('图鉴');
+  await new Promise((resolve) => setTimeout(resolve, 2200));
 }
 
-async function pickSpecies(index) {
+async function codexSpecies(name) {
   await openCodex();
-  await evaluate(`document.querySelectorAll('.codex-foot button')[${index}].click()`);
+  await evaluate(
+    `[...document.querySelectorAll('.codex-row')].find((row) => row.textContent.includes('${name}'))?.click()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1800));
+}
+
+async function pickSpecies(name) {
+  await codexSpecies(name);
+  await evaluate(`document.querySelector('.codex-sheet-foot button')?.click()`);
   await new Promise((resolve) => setTimeout(resolve, 3200));
 }
 
@@ -169,6 +178,28 @@ console.log('genetics:', geneticsNote);
 await openCodex();
 await shot('codex');
 
+// 图鉴：代表物种的四阶段标本台，核对壳形、四肢与体长比例
+const codexWatch = [
+  ['中华草龟', 'mauremys'],
+  ['黄缘闭壳龟', 'cuora'],
+  ['红耳龟', 'trachemys'],
+  ['大鳄龟', 'macrochelys'],
+  ['苏卡达陆龟', 'sulcata'],
+  ['辐射陆龟', 'radiata'],
+  ['绿海龟', 'mydas'],
+  ['棱皮龟', 'dermochelys'],
+  ['中华鳖', 'pelodiscus'],
+  ['始祖龟', 'archelon'],
+];
+for (const [name, key] of codexWatch) {
+  await codexSpecies(name);
+  await shot(`codex-${key}`);
+  const sizes = await evaluate(
+    `[...document.querySelectorAll('.codex-stage-chip strong')].map((n) => n.textContent).join(' / ')`,
+  );
+  console.log(`codex ${key}:`, sizes);
+}
+
 await openTab('演化图谱');
 await shot('evolution');
 await fullShot('evolution-full');
@@ -179,11 +210,11 @@ await openTab('保护');
 await shot('protection');
 await fullShot('protection-full');
 
-await pickSpecies(1);
+await pickSpecies('黄缘闭壳龟');
 await shot('terrarium-cuora');
-await pickSpecies(2);
+await pickSpecies('红耳龟');
 await shot('terrarium-trachemys');
-await pickSpecies(0);
+await pickSpecies('中华草龟');
 await shot('terrarium-mauremys-final');
 
 const perf = await evaluate(`(() => {

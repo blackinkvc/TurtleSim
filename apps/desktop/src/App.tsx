@@ -1090,6 +1090,8 @@ export default function App() {
               genome={genomeLook}
               focus={focus}
               decor={pet.decor ?? []}
+              growth={pet.growth}
+              health={pet.health}
             />
 
             <div className="kit-switch" aria-label="生态箱套件">

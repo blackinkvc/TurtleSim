@@ -1,0 +1,18 @@
+//! TurtleSim 确定性模拟内核。
+//!
+//! 硬约束：
+//! - 本 crate 不允许任何 IO、系统时间与全局随机源；
+//! - 一切随机性都必须来自外部传入的种子；
+//! - 同种子、同输入必须得到同结果（跨平台、跨进程）。
+
+pub mod genome;
+pub mod rng;
+pub mod root_code;
+
+pub use genome::{derive as derive_genome, Genome, ShellPattern};
+pub use root_code::{RootCode, RootCodeError};
+
+/// 内核自检：供命令层与前端确认版本联通。
+pub fn smoke() -> String {
+    format!("sim-core {} ok", env!("CARGO_PKG_VERSION"))
+}

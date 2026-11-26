@@ -1,0 +1,11 @@
+[VER] v4 live-overlay
+[TASK] P0 骨架 / 龟可见性 / 常驻录制
+[PROMPT] 常驻录制并在右上角叠加任务、提示词、代码、token、agent、模...
+[DOING] 启动常驻录制与信息叠加
+[CODE] tools/live_record.ps1 + live_overlay.ps1
+[DIFF] 龟抬到陆区表面、放大 1.25、朝向镜头
+[TOKENS~] 176000
+[AGENT] TRAE Agent · 6b07e86f
+[MODEL] DeepSeek-V4.1-Flash
+[TIME] 2026-11-26 17:15:05
+[REC] 0 min

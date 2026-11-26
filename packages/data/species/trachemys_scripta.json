@@ -1,0 +1,35 @@
+{
+  "code": "trachemys_scripta",
+  "names": {
+    "zh": "红耳龟",
+    "en": "Red-eared Slider",
+    "latin": "Trachemys scripta elegans"
+  },
+  "era": "modern",
+  "region": ["US", "MX", "CN"],
+  "habitat": ["pond", "lake", "river"],
+  "adultSizeCm": [20, 30],
+  "lifespanYears": [20, 40],
+  "dietType": "omnivore",
+  "careDifficulty": 1,
+  "iucn": "LC",
+  "tradePolicy": "free",
+  "isExtinct": false,
+  "baseValue": 40,
+  "envProfile": {
+    "tempHot": [28, 32],
+    "tempCool": [22, 26],
+    "humidity": [55, 75],
+    "uvbIndex": [2, 4]
+  },
+  "morphBounds": {
+    "shellPattern": ["concentric", "radial", "reticulated"],
+    "albinism": 0.012,
+    "extraScute": 0.06
+  },
+  "model": {
+    "rig": "aquatic_v1",
+    "glb": "species/trachemys_scripta/model.glb",
+    "scale": 1.1
+  }
+}

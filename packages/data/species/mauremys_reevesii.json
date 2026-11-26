@@ -1,0 +1,35 @@
+{
+  "code": "mauremys_reevesii",
+  "names": {
+    "zh": "中华草龟",
+    "en": "Chinese Pond Turtle",
+    "latin": "Mauremys reevesii"
+  },
+  "era": "historic",
+  "region": ["CN", "KR", "JP"],
+  "habitat": ["pond", "marsh", "paddy"],
+  "adultSizeCm": [15, 25],
+  "lifespanYears": [20, 30],
+  "dietType": "omnivore",
+  "careDifficulty": 2,
+  "iucn": "EN",
+  "tradePolicy": "restricted",
+  "isExtinct": false,
+  "baseValue": 120,
+  "envProfile": {
+    "tempHot": [28, 32],
+    "tempCool": [22, 25],
+    "humidity": [60, 80],
+    "uvbIndex": [2, 4]
+  },
+  "morphBounds": {
+    "shellPattern": ["concentric", "radial", "marbled"],
+    "albinism": 0.01,
+    "extraScute": 0.05
+  },
+  "model": {
+    "rig": "aquatic_v1",
+    "glb": "species/mauremys_reevesii/model.glb",
+    "scale": 1.0
+  }
+}

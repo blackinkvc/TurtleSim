@@ -1,0 +1,26 @@
+# 依赖与构建产物
+node_modules/
+dist/
+target/
+**/*.rs.bk
+
+# Tauri 生成物
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+
+# 本地工具产物
+tools/out/
+assets/_generated/
+docs/media/live/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.idea/
+.vscode/
+*.local
+.env
+.env.*

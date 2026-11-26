@@ -3,12 +3,16 @@ mod store;
 use std::sync::Mutex;
 
 use sim_core::{
-    adaptation, adopt_cost, appraise, derive_genome, environment_ok, hatch, hibernation_state,
-    inspect, profile_of, quality_of, rarity_of, recipe_cost, simulate_offline, tick_adapted,
-    Devices, Economy, Environment, Genome, HatchOutcome, Incubation, Ingredient, InspectLevel, Pet,
-    Recipe, RootCode, RECIPES,
+    adaptation, adopt_cost, appraise, can_commercial_sale, derive_genome, environment_ok, hatch,
+    hibernation_state, inspect, intake_points, level_of, license_gate, profile_of, quality_of,
+    rarity_of, recipe_cost, release_points, score_exam, simulate_offline, tip_for, tick_adapted,
+    treat_points, treated_health, xp_level, xp_of, Devices, Economy, Environment, Genome,
+    HatchOutcome, Incubation, Ingredient, InspectLevel, Origin, Pet, Receipt, Recipe, RootCode,
+    RECIPES, RELEASE_HEALTH,
 };
-use store::{NewHatch, Store, TankRow};
+use store::{
+    NewHatch, NewRealLog, NewRealPet, ProtectionRow, RealPet, SpeciesNote, Store, TankRow,
+};
 use tauri::Manager;
 
 /// 一个装饰物的摆放数据。
@@ -49,6 +53,39 @@ fn decor_json(items: &[DecorItem]) -> serde_json::Value {
             })
             .collect(),
     )
+}
+
+/// 录入一只现实龟的入参。
+#[derive(serde::Deserialize)]
+struct NewRealPetInput {
+    species_code: String,
+    name: String,
+    acquired_at: String,
+    price_minor: i64,
+    currency: String,
+    source: String,
+    notes: String,
+    shell_length_mm: Option<f32>,
+    weight_g: Option<f32>,
+}
+
+/// 一条日常记录的入参。
+#[derive(serde::Deserialize)]
+struct NewRealLogInput {
+    pet_id: i64,
+    kind: String,
+    note: String,
+    weight_g: Option<f32>,
+    shell_length_mm: Option<f32>,
+    cost_minor: Option<i64>,
+}
+
+/// 现实图鉴手记的入参。
+#[derive(serde::Deserialize)]
+struct SpeciesNoteInput {
+    species_code: String,
+    status: String,
+    note: String,
 }
 
 /// 当前生态箱的配置：物种、根代码种子、套件、设备与装饰布局。
@@ -430,6 +467,7 @@ fn sim_appraise(
     seed: u64,
     species_value: i64,
     trade_policy: String,
+    iucn: String,
     state: tauri::State<'_, SimState>,
 ) -> serde_json::Value {
     let pet = pet_copy(&state);
@@ -440,13 +478,15 @@ fn sim_appraise(
         .expect("economy 锁 poisoned")
         .reputation;
     let appraisal = appraise(&pet, &genome, species_value, &trade_policy, reputation);
+    let decision = can_commercial_sale(Origin::Captive, &iucn, &trade_policy);
 
     serde_json::json!({
-        "price": appraisal.price,
+        "price": if decision.allowed { appraisal.price } else { 0 },
         "reputationGain": round1(appraisal.reputation_gain),
-        "sellable": appraisal.sellable,
-        "reason": appraisal.reason,
+        "sellable": appraisal.sellable && decision.allowed,
+        "reason": if decision.allowed { appraisal.reason } else { decision.reason },
         "adoptCost": adopt_cost(species_value),
+        "protected": !decision.allowed,
     })
 }
 
@@ -457,9 +497,10 @@ fn sim_sell(
     seed: u64,
     species_value: i64,
     trade_policy: String,
+    iucn: String,
     state: tauri::State<'_, SimState>,
 ) -> Result<serde_json::Value, String> {
-    do_sell(&state, &species, seed, species_value, &trade_policy)
+    do_sell(&state, &species, seed, species_value, &trade_policy, &iucn)
 }
 
 fn do_sell(
@@ -468,7 +509,13 @@ fn do_sell(
     seed: u64,
     species_value: i64,
     trade_policy: &str,
+    iucn: &str,
 ) -> Result<serde_json::Value, String> {
+    let decision = can_commercial_sale(Origin::Captive, iucn, trade_policy);
+    if !decision.allowed {
+        return Err(decision.reason.to_string());
+    }
+
     let pet = pet_copy(state);
     let genome = derive_genome(&RootCode::new(species.trim(), seed));
 
@@ -491,22 +538,115 @@ fn do_sell(
     }))
 }
 
-/// 引进一只新幼体：扣金币、重置状态，并开始新一局成长。
+/// 引进一只新幼体：保护物种需要执照、经验与金币同时达标。
 #[tauri::command]
 fn sim_adopt(
+    species: String,
     species_value: i64,
+    iucn: String,
+    trade_policy: String,
     state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
 ) -> Result<serde_json::Value, String> {
-    do_adopt(&state, species_value)
+    do_adopt_checked(&state, &store, &species, species_value, &iucn, &trade_policy)
 }
 
-fn do_adopt(state: &SimState, species_value: i64) -> Result<serde_json::Value, String> {
+fn do_adopt_checked(
+    state: &SimState,
+    store: &Store,
+    species: &str,
+    species_value: i64,
+    iucn: &str,
+    trade_policy: &str,
+) -> Result<serde_json::Value, String> {
+    let base = adopt_cost(species_value);
+    let gate = license_gate(iucn, trade_policy);
+    let keeper = store.keeper()?;
+    let (cash, day, sales) = {
+        let econ = state.economy.lock().expect("economy 锁 poisoned");
+        (econ.cash, econ.day as i64, econ.sales as i64)
+    };
+    let xp = keeper_xp(store, day, sales)?;
+
+    let (cost, label) = match gate {
+        None => (base, "普通物种".to_string()),
+        Some(gate) => {
+            let cost = base * gate.cost_percent / 100;
+            let mut missing = Vec::new();
+            if keeper.license_level < gate.level as i64 {
+                missing.push(format!(
+                    "{}（当前 Lv.{}）",
+                    gate.title, keeper.license_level
+                ));
+            }
+            if xp < gate.xp {
+                missing.push(format!("养龟经验 {}（当前 {}）", gate.xp, xp));
+            }
+            if cash < cost {
+                missing.push(format!("金币 {}（当前 {}）", cost, cash));
+            }
+            if !missing.is_empty() {
+                return Err(format!(
+                    "{}属于保护物种，引进需要：{}",
+                    species,
+                    missing.join("、")
+                ));
+            }
+            (cost, gate.title.to_string())
+        }
+    };
+
     let mut econ = state.economy.lock().expect("economy 锁 poisoned");
-    let receipt = econ.adopt(species_value)?;
+    if econ.has_pet {
+        return Err("当前已有龟，先出售再引进".to_string());
+    }
+    if cost > econ.cash {
+        return Err(format!("金币不足：引进需要 {}，现有 {}", cost, econ.cash));
+    }
+    econ.cash -= cost;
+    econ.has_pet = true;
     drop(econ);
 
     *state.pet.lock().expect("pet 锁 poisoned") = Pet::default();
+    let receipt = Receipt {
+        spent: cost,
+        earned: 0,
+        message: format!("引进幼体，花费 {} 币（{}）", cost, label),
+    };
     Ok(receipt_reply(state, receipt))
+}
+
+#[cfg(test)]
+fn do_adopt_cost(state: &SimState, cost: i64) -> Result<serde_json::Value, String> {
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    if econ.has_pet {
+        return Err("当前已有龟，先出售再引进".to_string());
+    }
+    if cost > econ.cash {
+        return Err(format!("金币不足：引进需要 {}，现有 {}", cost, econ.cash));
+    }
+    econ.cash -= cost;
+    econ.has_pet = true;
+    drop(econ);
+
+    *state.pet.lock().expect("pet 锁 poisoned") = Pet::default();
+    let receipt = Receipt {
+        spent: cost,
+        earned: 0,
+        message: format!("引进幼体，花费 {} 币", cost),
+    };
+    Ok(receipt_reply(state, receipt))
+}
+
+/// 养龟经验：从游戏天数、成交、孵化、手账记录与保护积分换算。
+fn keeper_xp(store: &Store, day: i64, sales: i64) -> Result<i64, String> {
+    Ok(xp_of(
+        day,
+        sales,
+        store.hatch_count()?,
+        store.real_log_count()?,
+        store.protection()?.points,
+    ))
 }
 
 fn receipt_reply(state: &SimState, receipt: sim_core::Receipt) -> serde_json::Value {
@@ -1003,6 +1143,8 @@ fn hatch_json(
             "total": outcome.quality.total,
             "pattern": outcome.quality.pattern,
             "body": outcome.quality.body,
+            "roundness": outcome.quality.roundness,
+            "seam": outcome.quality.seam,
             "health": outcome.quality.health,
             "lineage": outcome.quality.lineage,
             "rare": outcome.quality.rare,
@@ -1028,6 +1170,8 @@ fn genome_json(genome: &Genome, size_factor: f32) -> serde_json::Value {
         "albino": genome.albino,
         "sizeFactor": size_factor,
         "growthRing": genome.growth_ring,
+        "shellRoundness": genome.shell_roundness,
+        "seamAlignment": genome.seam_alignment,
     })
 }
 
@@ -1152,6 +1296,621 @@ fn do_collect(store: &Store, code: &str, species: &str) -> Result<serde_json::Va
     }))
 }
 
+/// 现实手账：全部真实龟 + 统计。
+#[tauri::command]
+fn sim_real_pets(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    real_pets_json(&store)
+}
+
+#[tauri::command]
+fn sim_real_add_pet(
+    input: NewRealPetInput,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let name = input.name.trim();
+    let species = input.species_code.trim();
+    let acquired = input.acquired_at.trim();
+    if name.is_empty() {
+        return Err("请给这只龟起个名字".to_string());
+    }
+    if species.is_empty() {
+        return Err("请选择物种".to_string());
+    }
+    if acquired.is_empty() {
+        return Err("请填写购入日期".to_string());
+    }
+    if input.price_minor < 0 {
+        return Err("价格不能为负数".to_string());
+    }
+    let currency = match input.currency.trim() {
+        "USD" => "USD",
+        "EUR" => "EUR",
+        _ => "CNY",
+    };
+    let source = if input.source.trim().is_empty() {
+        "人工繁育"
+    } else {
+        input.source.trim()
+    };
+
+    store.add_real_pet(&NewRealPet {
+        species_code: species,
+        name,
+        acquired_at: acquired,
+        price_minor: input.price_minor,
+        currency,
+        source,
+        notes: input.notes.trim(),
+        shell_length_mm: input.shell_length_mm.filter(|value| *value > 0.0),
+        weight_g: input.weight_g.filter(|value| *value > 0.0),
+    })?;
+    real_pets_json(&store)
+}
+
+/// 追加一条日常记录并返回该龟的最新时间线。
+#[tauri::command]
+fn sim_real_log(
+    input: NewRealLogInput,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    if !matches!(
+        input.kind.as_str(),
+        "feed" | "water" | "bask" | "med" | "measure" | "note"
+    ) {
+        return Err("未知的记录类型".to_string());
+    }
+    let cost = input.cost_minor.unwrap_or(0).max(0);
+    let log = store.add_real_log(&NewRealLog {
+        pet_id: input.pet_id,
+        kind: &input.kind,
+        note: input.note.trim(),
+        weight_g: input.weight_g.filter(|value| *value > 0.0),
+        shell_length_mm: input.shell_length_mm.filter(|value| *value > 0.0),
+        cost_minor: cost,
+        logged_at: secs_now()?,
+    })?;
+
+    Ok(serde_json::json!({
+        "log": log_json(&log),
+        "logs": store.list_real_logs(input.pet_id, 200)?.iter().map(log_json).collect::<Vec<_>>(),
+        "stats": stats_json(&store)?,
+    }))
+}
+
+/// 某只龟（或全部）的时间线。
+#[tauri::command]
+fn sim_real_logs(
+    pet_id: i64,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let rows = store.list_real_logs(pet_id, 200)?;
+    Ok(serde_json::json!({
+        "logs": rows.iter().map(log_json).collect::<Vec<_>>(),
+    }))
+}
+
+/// 保存一张照片：前端已用 canvas 重编码去掉 EXIF，这里只做落盘与登记。
+#[tauri::command]
+fn sim_real_photo(
+    pet_id: i64,
+    data_url: String,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let (header, payload) = data_url
+        .split_once(',')
+        .ok_or_else(|| "照片格式不正确".to_string())?;
+    let ext = if header.contains("image/png") { "png" } else { "jpg" };
+    if !header.starts_with("data:image/") {
+        return Err("只支持图片文件".to_string());
+    }
+    let bytes = base64_decode(payload)?;
+    if bytes.is_empty() {
+        return Err("照片内容为空".to_string());
+    }
+    if bytes.len() > 6 * 1024 * 1024 {
+        return Err("照片过大，请压缩到 6MB 以内".to_string());
+    }
+
+    let dir = store.data_dir().join("photos");
+    std::fs::create_dir_all(&dir).map_err(|err| format!("创建照片目录失败：{err}"))?;
+    let name = format!("pet-{pet_id}-{}.{ext}", millis_now()?);
+    let path = dir.join(name);
+    std::fs::write(&path, &bytes).map_err(|err| format!("写入照片失败：{err}"))?;
+    let path_text = path.display().to_string();
+    store.set_real_photo(pet_id, &path_text)?;
+
+    Ok(serde_json::json!({
+        "path": path_text,
+        "bytes": bytes.len(),
+        "dataUrl": data_url,
+    }))
+}
+
+/// 现实图鉴手记列表。
+#[tauri::command]
+fn sim_real_notes(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    let notes = store.list_species_notes()?;
+    Ok(serde_json::json!({
+        "notes": notes.iter().map(note_json).collect::<Vec<_>>(),
+    }))
+}
+
+#[tauri::command]
+fn sim_real_set_note(
+    input: SpeciesNoteInput,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    if input.species_code.trim().is_empty() {
+        return Err("物种代码不能为空".to_string());
+    }
+    let note = store.set_species_note(input.species_code.trim(), &input.status, input.note.trim())?;
+    Ok(serde_json::json!({ "note": note_json(&note) }))
+}
+
+/// 导出自包含备份：龟、时间线、照片（base64）与保护积分一次写全。
+#[tauri::command]
+fn sim_real_export(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    let pets = store.list_real_pets()?;
+    let mut pet_items = Vec::new();
+    let mut log_total = 0usize;
+    let mut photo_total = 0usize;
+
+    for pet in &pets {
+        let logs = store.list_real_logs(pet.id, 1000)?;
+        let photos = store.list_real_photos(pet.id, 6)?;
+        let photo_items: Vec<serde_json::Value> = photos
+            .iter()
+            .filter_map(|path| {
+                let data = photo_data_url(path).ok()?;
+                photo_total += 1;
+                Some(serde_json::json!({
+                    "path": path,
+                    "data": data,
+                }))
+            })
+            .collect();
+        log_total += logs.len();
+        pet_items.push(serde_json::json!({
+            "pet": pet_json(pet, None, 0, 0),
+            "logs": logs.iter().map(log_json).collect::<Vec<_>>(),
+            "photos": photo_items,
+        }));
+    }
+
+    let payload = serde_json::json!({
+        "app": "TurtleSim",
+        "kind": "real-journal",
+        "version": 1,
+        "exportedAt": secs_now()?,
+        "protection": protection_json(&store.protection()?),
+        "speciesNotes": store.list_species_notes()?.iter().map(note_json).collect::<Vec<_>>(),
+        "pets": pet_items,
+    });
+
+    let dir = store.data_dir().join("exports");
+    std::fs::create_dir_all(&dir).map_err(|err| format!("创建导出目录失败：{err}"))?;
+    let path = dir.join(format!("real-journal-{}.json", secs_now()?));
+    let text = serde_json::to_string_pretty(&payload).map_err(|err| err.to_string())?;
+    std::fs::write(&path, text.as_bytes()).map_err(|err| format!("写入备份失败：{err}"))?;
+
+    Ok(serde_json::json!({
+        "path": path.display().to_string(),
+        "bytes": text.len(),
+        "pets": pets.len(),
+        "logs": log_total,
+        "photos": photo_total,
+    }))
+}
+
+/// 保护页总览：积分、等级、救助档案。
+#[tauri::command]
+fn sim_protection(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    protection_page_json(&store)
+}
+
+#[tauri::command]
+fn sim_rescue_intake(
+    species: String,
+    iucn: String,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let species = species.trim();
+    let iucn = iucn.trim().to_uppercase();
+    if species.is_empty() {
+        return Err("请选择救助物种".to_string());
+    }
+    let case = store.add_rescue(species, &iucn)?;
+    let mut protection = store.protection()?;
+    protection.points += intake_points(&iucn);
+    protection.rescues += 1;
+    store.save_protection(&protection)?;
+
+    Ok(serde_json::json!({
+        "case": rescue_json(&case),
+        "page": protection_page_json(&store)?,
+    }))
+}
+
+#[tauri::command]
+fn sim_rescue_treat(
+    id: i64,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let case = store
+        .rescue(id)?
+        .ok_or_else(|| "未找到这条救助档案".to_string())?;
+    if case.stage == "released" {
+        return Err("这只龟已经放归".to_string());
+    }
+    if case.health >= 100.0 {
+        return Err("健康度已满，可以直接放归".to_string());
+    }
+
+    let health = treated_health(case.health);
+    let stage = if health >= RELEASE_HEALTH {
+        "treated"
+    } else {
+        "intake"
+    };
+    let updated = store.update_rescue(id, stage, health)?;
+    let mut protection = store.protection()?;
+    protection.points += treat_points(&case.iucn);
+    protection.treated += 1;
+    store.save_protection(&protection)?;
+
+    Ok(serde_json::json!({
+        "case": rescue_json(&updated),
+        "page": protection_page_json(&store)?,
+    }))
+}
+
+#[tauri::command]
+fn sim_rescue_release(
+    id: i64,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let case = store
+        .rescue(id)?
+        .ok_or_else(|| "未找到这条救助档案".to_string())?;
+    if case.stage == "released" {
+        return Err("这只龟已经放归".to_string());
+    }
+    if case.health < RELEASE_HEALTH {
+        return Err(format!(
+            "健康度需达到 {RELEASE_HEALTH:.0} 才能放归，先继续治疗"
+        ));
+    }
+
+    let updated = store.update_rescue(id, "released", 100.0)?;
+    let mut protection = store.protection()?;
+    protection.points += release_points(&case.iucn);
+    protection.releases += 1;
+    store.save_protection(&protection)?;
+
+    Ok(serde_json::json!({
+        "case": rescue_json(&updated),
+        "page": protection_page_json(&store)?,
+    }))
+}
+
+/// 饲养员档案：执照、经验、每日科普。
+#[tauri::command]
+fn sim_keeper(
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    keeper_payload(&state, &store)
+}
+
+/// 执照考试题库（不含答案）。
+#[tauri::command]
+fn sim_exam_questions() -> serde_json::Value {
+    serde_json::json!({
+        "passScore": 80,
+        "questions": sim_core::EXAM_QUESTIONS.iter().map(|question| serde_json::json!({
+            "id": question.id,
+            "prompt": question.prompt,
+            "options": question.options,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// 交卷判分；通过后执照等级 +1（最高 3 级）。
+#[tauri::command]
+fn sim_exam_submit(
+    answers: Vec<usize>,
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let result = score_exam(&answers);
+    let mut keeper = store.keeper()?;
+    keeper.exam_attempts += 1;
+    keeper.exam_best = keeper.exam_best.max(result.score as i64);
+    keeper.last_exam_at = secs_now()?;
+    if result.passed {
+        keeper.license_level = (keeper.license_level + 1).min(3);
+    }
+    store.save_keeper(&keeper)?;
+
+    let review: Vec<serde_json::Value> = sim_core::EXAM_QUESTIONS
+        .iter()
+        .enumerate()
+        .map(|(index, question)| serde_json::json!({
+            "id": question.id,
+            "chosen": answers.get(index).copied(),
+            "answer": question.answer,
+            "correct": answers.get(index) == Some(&question.answer),
+            "explain": question.explain,
+        }))
+        .collect();
+
+    Ok(serde_json::json!({
+        "result": {
+            "correct": result.correct,
+            "total": result.total,
+            "score": result.score,
+            "passed": result.passed,
+        },
+        "review": review,
+        "keeper": keeper_payload(&state, &store)?,
+    }))
+}
+
+/// 每日一条养龟科普，跨天自动轮换。
+#[tauri::command]
+fn sim_daily_tip(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    daily_tip_json(&store)
+}
+
+fn keeper_payload(state: &SimState, store: &Store) -> Result<serde_json::Value, String> {
+    let keeper = store.keeper()?;
+    let (day, sales) = {
+        let econ = state.economy.lock().expect("economy 锁 poisoned");
+        (econ.day as i64, econ.sales as i64)
+    };
+    let hatches = store.hatch_count()?;
+    let real_logs = store.real_log_count()?;
+    let protection = store.protection()?.points;
+    let xp = xp_of(day, sales, hatches, real_logs, protection);
+    let (rank, title) = xp_level(xp);
+
+    Ok(serde_json::json!({
+        "licenseLevel": keeper.license_level,
+        "examBest": keeper.exam_best,
+        "examAttempts": keeper.exam_attempts,
+        "lastExamAt": keeper.last_exam_at,
+        "xp": xp,
+        "xpLevel": { "rank": rank, "title": title },
+        "breakdown": {
+            "day": day * 3,
+            "sales": sales * 8,
+            "hatches": hatches * 25,
+            "realLogs": real_logs * 4,
+            "protection": protection,
+        },
+        "daily": daily_tip_json(store)?,
+    }))
+}
+
+fn daily_tip_json(store: &Store) -> Result<serde_json::Value, String> {
+    let day = (secs_now()? / 86_400) as i64;
+    let key = day.to_string();
+    let (stored_day, stored_index) = store.tip_state()?;
+    let index = if stored_day == key {
+        stored_index
+    } else {
+        let next = day.rem_euclid(sim_core::DAILY_TIPS.len() as i64);
+        store.save_tip(&key, next)?;
+        next
+    };
+
+    Ok(serde_json::json!({
+        "date": key,
+        "index": index,
+        "tip": tip_for(index),
+        "total": sim_core::DAILY_TIPS.len(),
+    }))
+}
+
+fn real_pets_json(store: &Store) -> Result<serde_json::Value, String> {
+    let pets = store.list_real_pets()?;
+    let summary = store.real_log_summary()?;
+    let items: Vec<serde_json::Value> = pets
+        .iter()
+        .map(|pet| {
+            let (count, last) = summary
+                .iter()
+                .find(|item| item.0 == pet.id)
+                .map(|item| (item.1, item.2))
+                .unwrap_or((0, 0));
+            pet_json(pet, None, count, last)
+        })
+        .collect();
+
+    Ok(serde_json::json!({
+        "pets": items,
+        "stats": stats_json(store)?,
+    }))
+}
+
+fn pet_json(pet: &RealPet, photo_data: Option<String>, log_count: i64, last_log_at: u64) -> serde_json::Value {
+    let photo = photo_data.or_else(|| {
+        pet.photo_path
+            .as_ref()
+            .and_then(|path| photo_data_url(path).ok())
+    });
+    serde_json::json!({
+        "id": pet.id,
+        "speciesCode": pet.species_code,
+        "name": pet.name,
+        "acquiredAt": pet.acquired_at,
+        "priceMinor": pet.price_minor,
+        "currency": pet.currency,
+        "source": pet.source,
+        "photoPath": pet.photo_path,
+        "photoData": photo,
+        "notes": pet.notes,
+        "shellLengthMm": pet.shell_length_mm,
+        "weightG": pet.weight_g,
+        "createdAt": pet.created_at,
+        "logCount": log_count,
+        "lastLogAt": last_log_at,
+    })
+}
+
+fn log_json(log: &store::RealLog) -> serde_json::Value {
+    serde_json::json!({
+        "id": log.id,
+        "petId": log.pet_id,
+        "kind": log.kind,
+        "note": log.note,
+        "weightG": log.weight_g,
+        "shellLengthMm": log.shell_length_mm,
+        "costMinor": log.cost_minor,
+        "loggedAt": log.logged_at,
+        "createdAt": log.created_at,
+    })
+}
+
+fn note_json(note: &SpeciesNote) -> serde_json::Value {
+    serde_json::json!({
+        "speciesCode": note.species_code,
+        "status": note.status,
+        "note": note.note,
+        "firstKeptAt": note.first_kept_at,
+        "updatedAt": note.updated_at,
+    })
+}
+
+fn stats_json(store: &Store) -> Result<serde_json::Value, String> {
+    let stats = store.real_stats()?;
+    Ok(serde_json::json!({
+        "pets": stats.pets,
+        "logs": stats.logs,
+        "photos": stats.photos,
+        "spendMinor": stats.spend_minor,
+    }))
+}
+
+fn protection_page_json(store: &Store) -> Result<serde_json::Value, String> {
+    let protection = store.protection()?;
+    Ok(serde_json::json!({
+        "protection": protection_json(&protection),
+        "cases": store.list_rescues(false)?.iter().map(rescue_json).collect::<Vec<_>>(),
+        "activeCases": store.list_rescues(true)?.len(),
+    }))
+}
+
+fn protection_json(row: &ProtectionRow) -> serde_json::Value {
+    let level = level_of(row.points);
+    serde_json::json!({
+        "points": row.points,
+        "rescues": row.rescues,
+        "treated": row.treated,
+        "releases": row.releases,
+        "level": {
+            "rank": level.rank,
+            "title": level.title,
+            "nextAt": level.next_at,
+        },
+    })
+}
+
+fn rescue_json(case: &store::RescueRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": case.id,
+        "speciesCode": case.species_code,
+        "iucn": case.iucn,
+        "stage": case.stage,
+        "health": case.health,
+        "createdAt": case.created_at,
+        "updatedAt": case.updated_at,
+    })
+}
+
+fn photo_data_url(path: &str) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|err| format!("读取照片失败：{err}"))?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err("照片过大".to_string());
+    }
+    let mime = if path.ends_with(".png") {
+        "image/png"
+    } else {
+        "image/jpeg"
+    };
+    Ok(format!("data:{mime};base64,{}", base64_encode(&bytes)))
+}
+
+fn secs_now() -> Result<u64, String> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .map_err(|err| err.to_string())
+}
+
+fn millis_now() -> Result<u128, String> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_millis())
+        .map_err(|err| err.to_string())
+}
+
+const BASE64_TABLE: &[u8; 64] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = u32::from(*chunk.get(1).unwrap_or(&0));
+        let b2 = u32::from(*chunk.get(2).unwrap_or(&0));
+        let value = (b0 << 16) | (b1 << 8) | b2;
+        out.push(BASE64_TABLE[((value >> 18) & 63) as usize] as char);
+        out.push(BASE64_TABLE[((value >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            BASE64_TABLE[((value >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            BASE64_TABLE[(value & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
+    fn value_of(byte: u8) -> Option<u32> {
+        match byte {
+            b'A'..=b'Z' => Some(u32::from(byte - b'A')),
+            b'a'..=b'z' => Some(u32::from(byte - b'a') + 26),
+            b'0'..=b'9' => Some(u32::from(byte - b'0') + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let mut buffer = 0u32;
+    let mut bits = 0u32;
+    for byte in text.bytes() {
+        if byte == b'=' || byte.is_ascii_whitespace() {
+            continue;
+        }
+        let value = value_of(byte).ok_or_else(|| "照片编码损坏".to_string())?;
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xFF) as u8);
+        }
+    }
+    Ok(out)
+}
+
 fn round1(value: f32) -> f32 {
     (value * 10.0).round() / 10.0
 }
@@ -1207,7 +1966,23 @@ pub fn run() {
             sim_hatches,
             sim_inspect,
             sim_decode_code,
-            sim_collect
+            sim_collect,
+            sim_real_pets,
+            sim_real_add_pet,
+            sim_real_log,
+            sim_real_logs,
+            sim_real_photo,
+            sim_real_notes,
+            sim_real_set_note,
+            sim_real_export,
+            sim_protection,
+            sim_rescue_intake,
+            sim_rescue_treat,
+            sim_rescue_release,
+            sim_keeper,
+            sim_exam_questions,
+            sim_exam_submit,
+            sim_daily_tip
         ])
         .run(tauri::generate_context!())
         .expect("TurtleSim 启动失败");
@@ -1299,7 +2074,8 @@ mod tests {
         let before = state.view()["cash"].as_i64().unwrap();
         state.pet.lock().unwrap().growth = 90.0;
 
-        let reply = do_sell(&state, "mauremys_reevesii", 20261126, 1800, "free").expect("出售成功");
+        let reply = do_sell(&state, "mauremys_reevesii", 20261126, 1800, "free", "EN")
+            .expect("出售成功");
 
         assert!(reply["price"].as_i64().unwrap() > 0);
         assert_eq!(reply["snapshot"]["hasPet"], false);
@@ -1312,12 +2088,74 @@ mod tests {
         state.economy.lock().unwrap().has_pet = false;
         let before = state.view()["cash"].as_i64().unwrap();
 
-        let reply = do_adopt(&state, 1800).expect("引进成功");
+        let reply = do_adopt_cost(&state, adopt_cost(1800)).expect("引进成功");
 
         let after = state.view()["cash"].as_i64().unwrap();
         assert!(after < before);
         assert_eq!(reply["snapshot"]["hasPet"], true);
         assert_eq!(reply["spent"], adopt_cost(1800));
+    }
+
+    #[test]
+    fn protected_species_blocked_without_license() {
+        let path = std::env::temp_dir().join(format!(
+            "turtlesim-adopt-gate-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|value| value.as_nanos())
+                .unwrap_or(0)
+        ));
+        let store = Store::open(&path).expect("打开数据库");
+        let state = SimState::default();
+        state.economy.lock().unwrap().has_pet = false;
+        let before = state.economy.lock().unwrap().cash;
+
+        let error = do_adopt_checked(
+            &state,
+            &store,
+            "cuora_trifasciata",
+            9000,
+            "CR",
+            "prohibited",
+        )
+        .expect_err("无执照不应允许引进");
+        assert!(error.contains("保护物种"));
+        assert_eq!(state.economy.lock().unwrap().cash, before);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn base64_roundtrip_for_photo_payloads() {
+        let samples: [&[u8]; 5] = [b"", b"a", b"ab", b"abc", &[0, 255, 10, 128, 64]];
+        for sample in samples {
+            let encoded = base64_encode(sample);
+            let decoded = base64_decode(&encoded).expect("解码");
+            assert_eq!(decoded, sample);
+        }
+        assert!(base64_decode("!!!!").is_err());
+    }
+
+    #[test]
+    fn photo_file_roundtrips_to_data_url() {
+        let path = std::env::temp_dir().join(format!(
+            "turtlesim-photo-{}-{}.jpg",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|value| value.as_nanos())
+                .unwrap_or(0)
+        ));
+        let bytes = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46];
+        std::fs::write(&path, bytes).expect("写入临时照片");
+
+        let url = photo_data_url(&path.display().to_string()).expect("生成 data URL");
+        assert!(url.starts_with("data:image/jpeg;base64,"));
+        let payload = url.split_once(',').expect("payload").1;
+        assert_eq!(base64_decode(payload).expect("解码"), bytes);
+
+        let _ = std::fs::remove_file(&path);
     }
 
     fn temp_store(name: &str) -> (Store, std::path::PathBuf) {

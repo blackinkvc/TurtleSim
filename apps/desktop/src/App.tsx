@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPECIES } from './data/species';
 import { formatCoins, type Appraisal, type EconomyView } from './lib/economy';
+import { licenseGate, type KeeperView } from './lib/keeper';
 import { type Quality } from './lib/quality';
 import { Codex } from './screens/Codex';
+import { Evolution } from './screens/Evolution';
 import { Genetics } from './screens/Genetics';
 import { Market } from './screens/Market';
+import { Protection } from './screens/Protection';
+import { RealJournal } from './screens/RealJournal';
 import {
   TerrariumScene,
   type CameraFocus,
@@ -26,6 +30,8 @@ interface RootPreview {
   albino: boolean;
   sizeFactor: number;
   growthRing: number;
+  shellRoundness?: number;
+  seamAlignment?: number;
   quality: number;
   rarity: string;
   rarityLabel: string;
@@ -172,6 +178,17 @@ const DEVICES: { key: keyof DevicesView; label: string }[] = [
 
 const DEVICE_LEVELS = ['关', '低', '中', '高'];
 
+const SEASONS = ['春', '夏', '秋', '冬'];
+
+/** 游戏内时间：一年 360 天，每季 90 天，从 2026 年春天开始。 */
+function gameClock(day: number): string {
+  const safeDay = Math.max(0, Math.floor(day));
+  const year = 2026 + Math.floor(safeDay / 360);
+  const dayOfYear = safeDay % 360;
+  const season = SEASONS[Math.floor(dayOfYear / 90)] ?? '春';
+  return `第 ${year} 年 · ${season}季 · 第 ${(dayOfYear % 90) + 1} 天`;
+}
+
 const DECOR_SPOTS: Record<string, { label: string; x: number; z: number; rot: number }> = {
   rock: { label: '晒石', x: 0.52, z: 0.2, rot: 0.3 },
   driftwood: { label: '沉木', x: 0.16, z: -0.34, rot: 0.7 },
@@ -312,7 +329,9 @@ const EAT_MS = 2600;
 export default function App() {
   const tauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-  const [view, setView] = useState<'terrarium' | 'market' | 'genetics' | 'codex'>('terrarium');
+  const [view, setView] = useState<
+    'terrarium' | 'market' | 'genetics' | 'codex' | 'evolution' | 'journal' | 'protection'
+  >('terrarium');
   const [kit, setKit] = useState<TerrariumKit>('aquatic');
   const [focus, setFocus] = useState<CameraFocus>('wide');
   const [perf, setPerf] = useState<PerfStats>({ fps: 0, drawCalls: 0, triangles: 0 });
@@ -340,6 +359,7 @@ export default function App() {
   const [envNote, setEnvNote] = useState('');
   const [offlineNote, setOfflineNote] = useState('');
   const [decorNote, setDecorNote] = useState('');
+  const [keeper, setKeeper] = useState<KeeperView | null>(null);
   const [discovered, setDiscovered] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('turtlesim.codex');
@@ -379,6 +399,8 @@ export default function App() {
       albino: preview.albino,
       sizeFactor: preview.sizeFactor,
       growthRing: preview.growthRing,
+      shellRoundness: preview.shellRoundness,
+      seamAlignment: preview.seamAlignment,
     };
   }, [preview]);
 
@@ -393,6 +415,7 @@ export default function App() {
           seed: safeSeed,
           speciesValue: selectedSpecies.baseValue,
           tradePolicy: selectedSpecies.tradePolicy,
+          iucn: selectedSpecies.iucn,
         }),
       ]);
       setEcon(economy);
@@ -401,6 +424,20 @@ export default function App() {
       // 内核未响应时保持上一份数据
     }
   }, [tauri, species, safeSeed, selectedSpecies]);
+
+  const refreshKeeper = useCallback(async () => {
+    if (!tauri) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      setKeeper(await invoke<KeeperView>('sim_keeper'));
+    } catch {
+      // 内核未响应时保留上一份执照信息
+    }
+  }, [tauri]);
+
+  useEffect(() => {
+    void refreshKeeper();
+  }, [refreshKeeper, view]);
 
   const applyTank = useCallback((view: PetView) => {
     setPet(view);
@@ -845,13 +882,20 @@ export default function App() {
         seed: safeSeed,
         speciesValue: selectedSpecies.baseValue,
         tradePolicy: selectedSpecies.tradePolicy,
+        iucn: selectedSpecies.iucn,
       }),
     [runEconomy, species, safeSeed, selectedSpecies],
   );
 
   const handleAdopt = useCallback(
-    () => void runEconomy('sim_adopt', { speciesValue: selectedSpecies.baseValue }),
-    [runEconomy, selectedSpecies],
+    () =>
+      void runEconomy('sim_adopt', {
+        species,
+        speciesValue: selectedSpecies.baseValue,
+        iucn: selectedSpecies.iucn,
+        tradePolicy: selectedSpecies.tradePolicy,
+      }),
+    [runEconomy, selectedSpecies, species],
   );
 
   async function handlePreview() {
@@ -894,7 +938,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true" />
           <div>
             <h1>TurtleSim · 龟纪</h1>
-            <p>P4 生态箱深度打磨 · 环境适配 / 设备 / 冬眠 / 多箱 / 六套件</p>
+            <p>P5 保护线 · 40 种龟类演化图谱 · 现实养龟手账</p>
           </div>
         </div>
 
@@ -927,6 +971,27 @@ export default function App() {
           >
             物种图鉴
           </button>
+          <button
+            type="button"
+            className={view === 'evolution' ? 'tab active' : 'tab'}
+            onClick={() => setView('evolution')}
+          >
+            演化图谱
+          </button>
+          <button
+            type="button"
+            className={view === 'journal' ? 'tab active' : 'tab'}
+            onClick={() => setView('journal')}
+          >
+            现实手账
+          </button>
+          <button
+            type="button"
+            className={view === 'protection' ? 'tab active' : 'tab'}
+            onClick={() => setView('protection')}
+          >
+            保护
+          </button>
         </nav>
 
         <div className="topbar-meta">
@@ -954,6 +1019,8 @@ export default function App() {
             econ={econ}
             appraisal={appraisal}
             speciesName={selectedSpecies.names.zh}
+            keeper={keeper}
+            licenseGate={licenseGate(selectedSpecies.iucn, selectedSpecies.tradePolicy)}
             busy={busy}
             note={econNote}
             onBuy={handleBuy}
@@ -990,6 +1057,24 @@ export default function App() {
               setView('terrarium');
             }}
           />
+        </main>
+      ) : view === 'evolution' ? (
+        <main className="layout codex-layout">
+          <Evolution
+            onOpenSpecies={(code) => {
+              setSpecies(code);
+              recordSpecies(code);
+              setView('terrarium');
+            }}
+          />
+        </main>
+      ) : view === 'journal' ? (
+        <main className="layout codex-layout">
+          <RealJournal tauri={tauri} />
+        </main>
+      ) : view === 'protection' ? (
+        <main className="layout codex-layout">
+          <Protection tauri={tauri} onKeeperChange={setKeeper} />
         </main>
       ) : (
         <main className="layout">
@@ -1089,9 +1174,10 @@ export default function App() {
               </div>
 
               <p className="pet-meta">
-                体重 {pet.weightG.toFixed(1)} g · 龟龄 {pet.ageMinutes} 分钟 · 动作{' '}
-                {ACTION_LABELS[action]}
+                体重 {pet.weightG.toFixed(1)} g · 龟龄 {(pet.ageMinutes / 1440).toFixed(1)} 天 · 寿命{' '}
+                {selectedSpecies.lifespanYears[0]}–{selectedSpecies.lifespanYears[1]} 年
               </p>
+              <p className="pet-meta">{gameClock(pet.day ?? 0)} · 动作 {ACTION_LABELS[action]}</p>
 
               {pet.hasPet === false ? (
                 <div className="empty-tank">
@@ -1159,6 +1245,21 @@ export default function App() {
                 自动存档 60s
               </p>
               {saveNote ? <p className="note">{saveNote}</p> : null}
+            </article>
+
+            <article className="card keeper-card">
+              <h2>饲养员 · 每日科普</h2>
+              <p className="pet-meta">
+                执照 Lv.{keeper?.licenseLevel ?? 0} · 经验 {keeper?.xp ?? 0} ·{' '}
+                {keeper?.xpLevel.title ?? '新手'}
+              </p>
+              <div className="daily-tip">
+                <span>今日科普</span>
+                <p>{keeper?.daily.tip ?? '连接内核后每天更新一条养龟知识。'}</p>
+              </div>
+              <button type="button" className="ghost" onClick={() => setView('protection')}>
+                去考执照 / 看保护线
+              </button>
             </article>
 
             <article className="card">
@@ -1322,6 +1423,10 @@ export default function App() {
                     </li>
                     <li>
                       体型系数：{preview.sizeFactor} · 生长纹：{preview.growthRing}
+                    </li>
+                    <li>
+                      壳圆度：{(preview.shellRoundness ?? 0).toFixed(2)} · 甲缝：
+                      {(preview.seamAlignment ?? 0).toFixed(2)}
                     </li>
                     <li>
                       稀有度：{preview.rarityLabel} · 品相：{preview.quality.toFixed(1)}

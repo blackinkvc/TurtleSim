@@ -48,6 +48,10 @@ pub struct Genome {
     pub size_factor: f32,
     /// 生长纹密度（0..1）。
     pub growth_ring: f32,
+    /// 壳形圆度（0..1），越高越接近圆润的椭球。
+    pub shell_roundness: f32,
+    /// 甲缝整齐度（0..1），越高盾片接缝越对称。
+    pub seam_alignment: f32,
 }
 
 const ALBINO_CHANCE: f32 = 0.01;
@@ -80,6 +84,8 @@ pub fn derive(root: &RootCode) -> Genome {
         albino: rng.chance(ALBINO_CHANCE),
         size_factor: quantize(rng.range_f32(0.85, 1.15)),
         growth_ring: quantize(rng.next_f32()),
+        shell_roundness: quantize(rng.range_f32(0.35, 0.98)),
+        seam_alignment: quantize(rng.range_f32(0.3, 0.98)),
     }
 }
 
@@ -140,6 +146,8 @@ pub struct Quality {
     pub total: f32,
     pub pattern: f32,
     pub body: f32,
+    pub roundness: f32,
+    pub seam: f32,
     pub health: f32,
     pub lineage: f32,
     pub rare: f32,
@@ -171,19 +179,29 @@ fn rare_score(genome: &Genome) -> f32 {
     }
 }
 
-/// 品相评分：Q = 0.35 纹样 + 0.25 体型 + 0.15 健康 + 0.15 血统 + 0.10 稀有变异。
+/// 品相评分：纹样、体型、壳形圆度、甲缝整齐度、健康、血统与稀有变异共同决定。
 pub fn quality_of(genome: &Genome, health: f32, lineage: f32) -> Quality {
     let pattern = pattern_score(genome);
     let body = body_score(genome);
+    let roundness = (genome.shell_roundness * 100.0).clamp(0.0, 100.0);
+    let seam = (genome.seam_alignment * 100.0).clamp(0.0, 100.0);
     let health = health.clamp(0.0, 100.0);
     let lineage = lineage.clamp(0.0, 100.0);
     let rare = rare_score(genome);
-    let total = 0.35 * pattern + 0.25 * body + 0.15 * health + 0.15 * lineage + 0.10 * rare;
+    let total = 0.28 * pattern
+        + 0.16 * body
+        + 0.12 * roundness
+        + 0.12 * seam
+        + 0.12 * health
+        + 0.12 * lineage
+        + 0.08 * rare;
 
     Quality {
         total: quantize1(total.clamp(0.0, 100.0)),
         pattern: quantize1(pattern),
         body: quantize1(body),
+        roundness: quantize1(roundness),
+        seam: quantize1(seam),
         health: quantize1(health),
         lineage: quantize1(lineage),
         rare: quantize1(rare),
@@ -207,6 +225,12 @@ pub fn rarity_score(genome: &Genome) -> f32 {
     };
     if (genome.size_factor - 1.0).abs() > 0.1 {
         score += 6.0;
+    }
+    if genome.shell_roundness > 0.85 {
+        score += 4.0;
+    }
+    if genome.seam_alignment > 0.85 {
+        score += 5.0;
     }
     score.clamp(0.0, 100.0)
 }
@@ -235,7 +259,7 @@ mod tests {
             let g = genome(seed);
             let q = quality_of(&g, 92.0, 55.0);
             assert!((0.0..=100.0).contains(&q.total), "品相越界：{}", q.total);
-            for part in [q.pattern, q.body, q.health, q.lineage, q.rare] {
+            for part in [q.pattern, q.body, q.roundness, q.seam, q.health, q.lineage, q.rare] {
                 assert!((0.0..=100.0).contains(&part));
             }
         }
@@ -282,6 +306,8 @@ mod tests {
             albino: false,
             size_factor: 1.0,
             growth_ring: 0.5,
+            shell_roundness: 0.7,
+            seam_alignment: 0.7,
         };
         let normal = quality_of(&base, 95.0, 60.0);
         base.albino = true;

@@ -37,7 +37,7 @@ macro_rules! profile {
 }
 
 /// 与 packages/data/species/*.json 的 envProfile 保持一致。
-pub const PROFILES: [SpeciesProfile; 10] = [
+pub const PROFILES: [SpeciesProfile; 40] = [
     profile!(
         "mauremys_reevesii",
         "中华草龟",
@@ -125,6 +125,276 @@ pub const PROFILES: [SpeciesProfile; 10] = [
         (28.0, 33.0),
         (22.0, 26.0),
         (50.0, 70.0),
+        (4.0, 6.0),
+        None
+    ),
+    profile!(
+        "chelonia_mydas",
+        "绿海龟",
+        (26.0, 30.0),
+        (22.0, 26.0),
+        (60.0, 80.0),
+        (3.0, 5.0),
+        None
+    ),
+    profile!(
+        "eretmochelys_imbricata",
+        "玳瑁",
+        (26.0, 30.0),
+        (22.0, 26.0),
+        (60.0, 80.0),
+        (3.0, 5.0),
+        None
+    ),
+    profile!(
+        "caretta_caretta",
+        "蠵龟",
+        (24.0, 28.0),
+        (20.0, 24.0),
+        (60.0, 80.0),
+        (3.0, 5.0),
+        None
+    ),
+    profile!(
+        "dermochelys_coriacea",
+        "棱皮龟",
+        (20.0, 24.0),
+        (16.0, 20.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "macrochelys_temminckii",
+        "大鳄龟",
+        (24.0, 28.0),
+        (18.0, 22.0),
+        (65.0, 85.0),
+        (1.0, 3.0),
+        None
+    ),
+    profile!(
+        "apalone_ferox",
+        "佛罗里达鳖",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "pelodiscus_sinensis",
+        "中华鳖",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        Some(10.0)
+    ),
+    profile!(
+        "palea_steindachneri",
+        "山瑞鳖",
+        (24.0, 28.0),
+        (18.0, 22.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "platysternon_megacephalum",
+        "平胸龟",
+        (22.0, 26.0),
+        (16.0, 20.0),
+        (70.0, 90.0),
+        (1.0, 3.0),
+        None
+    ),
+    profile!(
+        "sacalia_quadriocellata",
+        "四眼斑水龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (70.0, 85.0),
+        (2.0, 4.0),
+        Some(12.0)
+    ),
+    profile!(
+        "cuora_mccordi",
+        "麦科德闭壳龟",
+        (24.0, 28.0),
+        (18.0, 22.0),
+        (75.0, 90.0),
+        (1.0, 3.0),
+        Some(12.0)
+    ),
+    profile!(
+        "mauremys_mutica",
+        "黄喉拟水龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        Some(10.0)
+    ),
+    profile!(
+        "mauremys_sinensis",
+        "中华花龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        Some(10.0)
+    ),
+    profile!(
+        "geoclemys_hamiltonii",
+        "斑点池龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "kinosternon_scorpioides",
+        "蝎形动胸龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (65.0, 85.0),
+        (1.0, 3.0),
+        None
+    ),
+    profile!(
+        "terrapene_carolina",
+        "卡罗莱纳箱龟",
+        (22.0, 26.0),
+        (16.0, 20.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        Some(10.0)
+    ),
+    profile!(
+        "testudo_graeca",
+        "希腊陆龟",
+        (28.0, 32.0),
+        (20.0, 24.0),
+        (40.0, 60.0),
+        (3.0, 5.0),
+        Some(8.0)
+    ),
+    profile!(
+        "stigmochelys_pardalis",
+        "豹纹陆龟",
+        (30.0, 35.0),
+        (22.0, 26.0),
+        (30.0, 50.0),
+        (4.0, 6.0),
+        None
+    ),
+    profile!(
+        "archelon_ischyros",
+        "始祖龟",
+        (20.0, 24.0),
+        (16.0, 20.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "protostega_gigas",
+        "原盖龟",
+        (20.0, 24.0),
+        (16.0, 20.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "carbonemys_cofrinii",
+        "碳龟",
+        (26.0, 30.0),
+        (22.0, 26.0),
+        (70.0, 90.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "stupendemys_geographicus",
+        "巨型侧颈龟",
+        (26.0, 30.0),
+        (22.0, 26.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "proganochelys_quenstedti",
+        "原颚龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "odontochelys_semitestacea",
+        "半甲齿龟",
+        (26.0, 30.0),
+        (22.0, 26.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "meiolania_platyceps",
+        "卷角龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (55.0, 75.0),
+        (3.0, 5.0),
+        None
+    ),
+    profile!(
+        "testudo_atlas",
+        "阿特拉斯陆龟",
+        (30.0, 35.0),
+        (22.0, 26.0),
+        (30.0, 50.0),
+        (4.0, 6.0),
+        None
+    ),
+    profile!(
+        "sinemys_lens",
+        "中国龟",
+        (26.0, 30.0),
+        (20.0, 24.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "manchurochelys_manchoukuoensis",
+        "满洲龟",
+        (24.0, 28.0),
+        (18.0, 22.0),
+        (65.0, 85.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "baena_arenosa",
+        "包甲龟",
+        (24.0, 28.0),
+        (18.0, 22.0),
+        (60.0, 80.0),
+        (2.0, 4.0),
+        None
+    ),
+    profile!(
+        "eunotosaurus_africanus",
+        "真齿龟",
+        (30.0, 35.0),
+        (22.0, 26.0),
+        (30.0, 50.0),
         (4.0, 6.0),
         None
     ),

@@ -12,12 +12,16 @@ export interface GenomeView {
   albino: boolean;
   sizeFactor: number;
   growthRing: number;
+  shellRoundness?: number;
+  seamAlignment?: number;
 }
 
 export interface HatchQuality {
   total: number;
   pattern: number;
   body: number;
+  roundness: number;
+  seam: number;
   health: number;
   lineage: number;
   rare: number;

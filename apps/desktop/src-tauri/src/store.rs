@@ -107,6 +107,85 @@ const MIGRATIONS: &[&str] = &[
         tank_id INTEGER NOT NULL
     );
     INSERT INTO active_tank (id, tank_id) VALUES (1, 1);",
+    // v5: P5 现实养龟手账、现实图鉴、救助档案与保护积分。
+    "CREATE TABLE real_pets (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        species_code    TEXT    NOT NULL,
+        name            TEXT    NOT NULL,
+        acquired_at     TEXT    NOT NULL,
+        price_minor     INTEGER NOT NULL DEFAULT 0,
+        currency        TEXT    NOT NULL DEFAULT 'CNY',
+        source          TEXT    NOT NULL DEFAULT '人工繁育',
+        photo_path      TEXT,
+        notes           TEXT    NOT NULL DEFAULT '',
+        shell_length_mm REAL,
+        weight_g        REAL,
+        created_at      INTEGER NOT NULL
+    );
+    CREATE TABLE real_logs (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        pet_id          INTEGER NOT NULL,
+        kind            TEXT    NOT NULL,
+        note            TEXT    NOT NULL DEFAULT '',
+        weight_g        REAL,
+        shell_length_mm REAL,
+        cost_minor      INTEGER NOT NULL DEFAULT 0,
+        logged_at       INTEGER NOT NULL,
+        created_at      INTEGER NOT NULL
+    );
+    CREATE INDEX idx_real_logs_pet ON real_logs(pet_id, logged_at DESC);
+    CREATE TABLE real_photos (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        pet_id     INTEGER NOT NULL,
+        path       TEXT    NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX idx_real_photos_pet ON real_photos(pet_id, id DESC);
+    CREATE TABLE real_species_notes (
+        species_code  TEXT PRIMARY KEY,
+        status        TEXT NOT NULL,
+        note          TEXT NOT NULL DEFAULT '',
+        first_kept_at TEXT,
+        updated_at    INTEGER NOT NULL
+    );
+    CREATE TABLE protection (
+        id         INTEGER PRIMARY KEY CHECK (id = 1),
+        points     INTEGER NOT NULL DEFAULT 0,
+        rescues    INTEGER NOT NULL DEFAULT 0,
+        treated    INTEGER NOT NULL DEFAULT 0,
+        releases   INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO protection (id, points, rescues, treated, releases, updated_at)
+    VALUES (1, 0, 0, 0, 0, 0);
+    CREATE TABLE rescue_cases (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        species_code TEXT    NOT NULL,
+        iucn         TEXT    NOT NULL,
+        stage        TEXT    NOT NULL DEFAULT 'intake',
+        health       REAL    NOT NULL DEFAULT 40,
+        created_at   INTEGER NOT NULL,
+        updated_at   INTEGER NOT NULL
+    );",
+    // v6: P5.1 饲养员执照、考试记录与每日科普。
+    "CREATE TABLE keeper (
+        id           INTEGER PRIMARY KEY CHECK (id = 1),
+        license_level INTEGER NOT NULL DEFAULT 0,
+        exam_best    INTEGER NOT NULL DEFAULT 0,
+        exam_attempts INTEGER NOT NULL DEFAULT 0,
+        last_exam_at INTEGER NOT NULL DEFAULT 0,
+        updated_at   INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO keeper
+        (id, license_level, exam_best, exam_attempts, last_exam_at, updated_at)
+    VALUES (1, 0, 0, 0, 0, 0);
+    CREATE TABLE daily_tip (
+        id         INTEGER PRIMARY KEY CHECK (id = 1),
+        day_key    TEXT    NOT NULL DEFAULT '',
+        tip_index  INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO daily_tip (id, day_key, tip_index, updated_at) VALUES (1, '', 0, 0);",
 ];
 
 pub struct Saved {
@@ -186,6 +265,110 @@ pub struct NewHatch<'a> {
     pub temp_c: f32,
     pub days: u32,
     pub humidity: f32,
+}
+
+/// 一只真实饲养的龟。
+#[derive(Debug, Clone, PartialEq)]
+pub struct RealPet {
+    pub id: i64,
+    pub species_code: String,
+    pub name: String,
+    pub acquired_at: String,
+    pub price_minor: i64,
+    pub currency: String,
+    pub source: String,
+    pub photo_path: Option<String>,
+    pub notes: String,
+    pub shell_length_mm: Option<f32>,
+    pub weight_g: Option<f32>,
+    pub created_at: u64,
+}
+
+/// 新增真实龟的入参。
+pub struct NewRealPet<'a> {
+    pub species_code: &'a str,
+    pub name: &'a str,
+    pub acquired_at: &'a str,
+    pub price_minor: i64,
+    pub currency: &'a str,
+    pub source: &'a str,
+    pub notes: &'a str,
+    pub shell_length_mm: Option<f32>,
+    pub weight_g: Option<f32>,
+}
+
+/// 一条日常记录（投喂 / 换水 / 晒背 / 用药 / 测量 / 备注）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct RealLog {
+    pub id: i64,
+    pub pet_id: i64,
+    pub kind: String,
+    pub note: String,
+    pub weight_g: Option<f32>,
+    pub shell_length_mm: Option<f32>,
+    pub cost_minor: i64,
+    pub logged_at: u64,
+    pub created_at: u64,
+}
+
+pub struct NewRealLog<'a> {
+    pub pet_id: i64,
+    pub kind: &'a str,
+    pub note: &'a str,
+    pub weight_g: Option<f32>,
+    pub shell_length_mm: Option<f32>,
+    pub cost_minor: i64,
+    pub logged_at: u64,
+}
+
+/// 现实图鉴里某个物种的手记状态：kept / seen / want。
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeciesNote {
+    pub species_code: String,
+    pub status: String,
+    pub note: String,
+    pub first_kept_at: Option<String>,
+    pub updated_at: u64,
+}
+
+/// 保护积分与救助统计。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ProtectionRow {
+    pub points: i64,
+    pub rescues: i64,
+    pub treated: i64,
+    pub releases: i64,
+    pub updated_at: u64,
+}
+
+/// 一条救助档案。stage: intake / treated / released。
+#[derive(Debug, Clone, PartialEq)]
+pub struct RescueRow {
+    pub id: i64,
+    pub species_code: String,
+    pub iucn: String,
+    pub stage: String,
+    pub health: f32,
+    pub created_at: u64,
+    pub updated_at: u64,
+}
+
+/// 手账统计：龟数、记录数、照片数与总花费（分）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RealStats {
+    pub pets: i64,
+    pub logs: i64,
+    pub photos: i64,
+    pub spend_minor: i64,
+}
+
+/// 饲养员执照与考试记录。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct KeeperRow {
+    pub license_level: i64,
+    pub exam_best: i64,
+    pub exam_attempts: i64,
+    pub last_exam_at: u64,
 }
 
 pub struct Store {
@@ -628,6 +811,542 @@ impl Store {
 
         rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
     }
+
+    /// 数据目录：存档文件所在目录，照片与导出备份都放在这里。
+    pub fn data_dir(&self) -> PathBuf {
+        self.path
+            .parent()
+            .map(|dir| dir.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    /// 新增一只真实饲养的龟，并在同一事务里把该物种标为「已养」。
+    pub fn add_real_pet(&self, pet: &NewRealPet<'_>) -> Result<RealPet, String> {
+        let created_at = now_secs()?;
+        let mut conn = self.conn.lock().expect("store 锁 poisoned");
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute(
+            "INSERT INTO real_pets
+                (species_code, name, acquired_at, price_minor, currency, source,
+                 notes, shell_length_mm, weight_g, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            rusqlite::params![
+                pet.species_code,
+                pet.name,
+                pet.acquired_at,
+                pet.price_minor,
+                pet.currency,
+                pet.source,
+                pet.notes,
+                pet.shell_length_mm,
+                pet.weight_g,
+                created_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO real_species_notes (species_code, status, note, first_kept_at, updated_at)
+             VALUES (?1, 'kept', '', ?2, ?3)
+             ON CONFLICT(species_code) DO UPDATE SET
+                status = 'kept',
+                first_kept_at = COALESCE(real_species_notes.first_kept_at, excluded.first_kept_at),
+                updated_at = excluded.updated_at",
+            rusqlite::params![pet.species_code, pet.acquired_at, created_at as i64],
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+
+        Ok(RealPet {
+            id,
+            species_code: pet.species_code.to_string(),
+            name: pet.name.to_string(),
+            acquired_at: pet.acquired_at.to_string(),
+            price_minor: pet.price_minor,
+            currency: pet.currency.to_string(),
+            source: pet.source.to_string(),
+            photo_path: None,
+            notes: pet.notes.to_string(),
+            shell_length_mm: pet.shell_length_mm,
+            weight_g: pet.weight_g,
+            created_at,
+        })
+    }
+
+    /// 全部真实龟，最近录入在前。
+    pub fn list_real_pets(&self) -> Result<Vec<RealPet>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, species_code, name, acquired_at, price_minor, currency,
+                        source, photo_path, notes, shell_length_mm, weight_g, created_at
+                 FROM real_pets ORDER BY id DESC",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(RealPet {
+                    id: row.get(0)?,
+                    species_code: row.get(1)?,
+                    name: row.get(2)?,
+                    acquired_at: row.get(3)?,
+                    price_minor: row.get(4)?,
+                    currency: row.get(5)?,
+                    source: row.get(6)?,
+                    photo_path: row.get(7)?,
+                    notes: row.get(8)?,
+                    shell_length_mm: row.get(9)?,
+                    weight_g: row.get(10)?,
+                    created_at: row.get::<_, i64>(11)? as u64,
+                })
+            })
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
+
+    /// 更新封面照片路径，并追加一条照片记录。
+    pub fn set_real_photo(&self, pet_id: i64, path: &str) -> Result<(), String> {
+        let created_at = now_secs()?;
+        let mut conn = self.conn.lock().expect("store 锁 poisoned");
+        let tx = conn.transaction().map_err(db_err)?;
+        let changed = tx
+            .execute(
+                "UPDATE real_pets SET photo_path = ?1 WHERE id = ?2",
+                rusqlite::params![path, pet_id],
+            )
+            .map_err(db_err)?;
+        if changed == 0 {
+            return Err("未找到这只龟".to_string());
+        }
+        tx.execute(
+            "INSERT INTO real_photos (pet_id, path, created_at) VALUES (?1, ?2, ?3)",
+            rusqlite::params![pet_id, path, created_at as i64],
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)
+    }
+
+    /// 某只龟的照片，最新在前。
+    pub fn list_real_photos(&self, pet_id: i64, limit: u32) -> Result<Vec<String>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT path FROM real_photos WHERE pet_id = ?1 ORDER BY id DESC LIMIT ?2",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map(rusqlite::params![pet_id, limit as i64], |row| row.get(0))
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<String>, _>>().map_err(db_err)
+    }
+
+    /// 追加一条日常记录。
+    pub fn add_real_log(&self, log: &NewRealLog<'_>) -> Result<RealLog, String> {
+        let created_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let exists: bool = conn
+            .query_row(
+                "SELECT 1 FROM real_pets WHERE id = ?1",
+                [log.pet_id],
+                |_| Ok(true),
+            )
+            .optional()
+            .map_err(db_err)?
+            .unwrap_or(false);
+        if !exists {
+            return Err("未找到这只龟".to_string());
+        }
+        conn.execute(
+            "INSERT INTO real_logs
+                (pet_id, kind, note, weight_g, shell_length_mm, cost_minor, logged_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![
+                log.pet_id,
+                log.kind,
+                log.note,
+                log.weight_g,
+                log.shell_length_mm,
+                log.cost_minor,
+                log.logged_at as i64,
+                created_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+
+        // 测量记录顺手更新龟的当前体型数据，手账头图保持最新。
+        if log.weight_g.is_some() || log.shell_length_mm.is_some() {
+            conn.execute(
+                "UPDATE real_pets SET
+                    weight_g = COALESCE(?1, weight_g),
+                    shell_length_mm = COALESCE(?2, shell_length_mm)
+                 WHERE id = ?3",
+                rusqlite::params![log.weight_g, log.shell_length_mm, log.pet_id],
+            )
+            .map_err(db_err)?;
+        }
+
+        Ok(RealLog {
+            id: conn.last_insert_rowid(),
+            pet_id: log.pet_id,
+            kind: log.kind.to_string(),
+            note: log.note.to_string(),
+            weight_g: log.weight_g,
+            shell_length_mm: log.shell_length_mm,
+            cost_minor: log.cost_minor,
+            logged_at: log.logged_at,
+            created_at,
+        })
+    }
+
+    /// 某只龟的记录时间线，最新在前；`pet_id == 0` 表示全部。
+    pub fn list_real_logs(&self, pet_id: i64, limit: u32) -> Result<Vec<RealLog>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, pet_id, kind, note, weight_g, shell_length_mm, cost_minor,
+                        logged_at, created_at
+                 FROM real_logs
+                 WHERE (?1 = 0 OR pet_id = ?1)
+                 ORDER BY logged_at DESC, id DESC LIMIT ?2",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map(rusqlite::params![pet_id, limit as i64], |row| {
+                Ok(RealLog {
+                    id: row.get(0)?,
+                    pet_id: row.get(1)?,
+                    kind: row.get(2)?,
+                    note: row.get(3)?,
+                    weight_g: row.get(4)?,
+                    shell_length_mm: row.get(5)?,
+                    cost_minor: row.get(6)?,
+                    logged_at: row.get::<_, i64>(7)? as u64,
+                    created_at: row.get::<_, i64>(8)? as u64,
+                })
+            })
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
+
+    /// 某只龟的记录数与最近记录时间，供手账列表展示。
+    pub fn real_log_summary(&self) -> Result<Vec<(i64, i64, u64)>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT pet_id, COUNT(*), MAX(logged_at) FROM real_logs GROUP BY pet_id",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)? as u64,
+                ))
+            })
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
+
+    /// 写入 / 更新现实图鉴的物种手记。
+    pub fn set_species_note(
+        &self,
+        species_code: &str,
+        status: &str,
+        note: &str,
+    ) -> Result<SpeciesNote, String> {
+        if !matches!(status, "kept" | "seen" | "want" | "none") {
+            return Err("未知的图鉴状态".to_string());
+        }
+        let updated_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO real_species_notes (species_code, status, note, first_kept_at, updated_at)
+             VALUES (?1, ?2, ?3, NULL, ?4)
+             ON CONFLICT(species_code) DO UPDATE SET
+                status = excluded.status,
+                note = excluded.note,
+                updated_at = excluded.updated_at",
+            rusqlite::params![species_code, status, note, updated_at as i64],
+        )
+        .map_err(db_err)?;
+        conn.query_row(
+            "SELECT species_code, status, note, first_kept_at, updated_at
+             FROM real_species_notes WHERE species_code = ?1",
+            [species_code],
+            |row| {
+                Ok(SpeciesNote {
+                    species_code: row.get(0)?,
+                    status: row.get(1)?,
+                    note: row.get(2)?,
+                    first_kept_at: row.get(3)?,
+                    updated_at: row.get::<_, i64>(4)? as u64,
+                })
+            },
+        )
+        .map_err(db_err)
+    }
+
+    /// 所有物种手记。
+    pub fn list_species_notes(&self) -> Result<Vec<SpeciesNote>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let mut stmt = conn
+            .prepare(
+                "SELECT species_code, status, note, first_kept_at, updated_at
+                 FROM real_species_notes ORDER BY updated_at DESC",
+            )
+            .map_err(db_err)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(SpeciesNote {
+                    species_code: row.get(0)?,
+                    status: row.get(1)?,
+                    note: row.get(2)?,
+                    first_kept_at: row.get(3)?,
+                    updated_at: row.get::<_, i64>(4)? as u64,
+                })
+            })
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
+
+    /// 读取保护积分；首次运行时返回全零。
+    pub fn protection(&self) -> Result<ProtectionRow, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.query_row(
+            "SELECT points, rescues, treated, releases, updated_at FROM protection WHERE id = 1",
+            [],
+            |row| {
+                Ok(ProtectionRow {
+                    points: row.get(0)?,
+                    rescues: row.get(1)?,
+                    treated: row.get(2)?,
+                    releases: row.get(3)?,
+                    updated_at: row.get::<_, i64>(4)? as u64,
+                })
+            },
+        )
+        .map_err(db_err)
+    }
+
+    pub fn save_protection(&self, row: &ProtectionRow) -> Result<(), String> {
+        let updated_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO protection (id, points, rescues, treated, releases, updated_at)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET
+                points = excluded.points,
+                rescues = excluded.rescues,
+                treated = excluded.treated,
+                releases = excluded.releases,
+                updated_at = excluded.updated_at",
+            rusqlite::params![
+                row.points,
+                row.rescues,
+                row.treated,
+                row.releases,
+                updated_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+        Ok(())
+    }
+
+    /// 新建救助档案。
+    pub fn add_rescue(&self, species_code: &str, iucn: &str) -> Result<RescueRow, String> {
+        let created_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO rescue_cases (species_code, iucn, stage, health, created_at, updated_at)
+             VALUES (?1, ?2, 'intake', 40, ?3, ?3)",
+            rusqlite::params![species_code, iucn, created_at as i64],
+        )
+        .map_err(db_err)?;
+        Ok(RescueRow {
+            id: conn.last_insert_rowid(),
+            species_code: species_code.to_string(),
+            iucn: iucn.to_string(),
+            stage: "intake".to_string(),
+            health: 40.0,
+            created_at,
+            updated_at: created_at,
+        })
+    }
+
+    pub fn rescue(&self, id: i64) -> Result<Option<RescueRow>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.query_row(
+            "SELECT id, species_code, iucn, stage, health, created_at, updated_at
+             FROM rescue_cases WHERE id = ?1",
+            [id],
+            read_rescue,
+        )
+        .optional()
+        .map_err(db_err)
+    }
+
+    /// 救助档案列表；`active_only` 为真时只看未放归的。
+    pub fn list_rescues(&self, active_only: bool) -> Result<Vec<RescueRow>, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let sql = if active_only {
+            "SELECT id, species_code, iucn, stage, health, created_at, updated_at
+             FROM rescue_cases WHERE stage != 'released' ORDER BY id DESC"
+        } else {
+            "SELECT id, species_code, iucn, stage, health, created_at, updated_at
+             FROM rescue_cases ORDER BY id DESC LIMIT 20"
+        };
+        let mut stmt = conn.prepare(sql).map_err(db_err)?;
+        let rows = stmt.query_map([], read_rescue).map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+    }
+
+    /// 更新救助档案的阶段与健康度。
+    pub fn update_rescue(&self, id: i64, stage: &str, health: f32) -> Result<RescueRow, String> {
+        let updated_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let changed = conn
+            .execute(
+                "UPDATE rescue_cases SET stage = ?1, health = ?2, updated_at = ?3 WHERE id = ?4",
+                rusqlite::params![stage, health, updated_at as i64, id],
+            )
+            .map_err(db_err)?;
+        if changed == 0 {
+            return Err("未找到这条救助档案".to_string());
+        }
+        conn.query_row(
+            "SELECT id, species_code, iucn, stage, health, created_at, updated_at
+             FROM rescue_cases WHERE id = ?1",
+            [id],
+            read_rescue,
+        )
+        .map_err(db_err)
+    }
+
+    /// 手账总览统计。
+    pub fn real_stats(&self) -> Result<RealStats, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        let pets = count(&conn, "SELECT COUNT(*) FROM real_pets")?;
+        let logs = count(&conn, "SELECT COUNT(*) FROM real_logs")?;
+        let photos = count(&conn, "SELECT COUNT(*) FROM real_photos")?;
+        let spend_minor = conn
+            .query_row(
+                "SELECT COALESCE(SUM(price_minor), 0) FROM real_pets WHERE currency = 'CNY'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(db_err)?;
+        Ok(RealStats {
+            pets,
+            logs,
+            photos,
+            spend_minor,
+        })
+    }
+
+    /// 饲养员执照记录。
+    pub fn keeper(&self) -> Result<KeeperRow, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.query_row(
+            "SELECT license_level, exam_best, exam_attempts, last_exam_at
+             FROM keeper WHERE id = 1",
+            [],
+            |row| {
+                Ok(KeeperRow {
+                    license_level: row.get(0)?,
+                    exam_best: row.get(1)?,
+                    exam_attempts: row.get(2)?,
+                    last_exam_at: row.get::<_, i64>(3)? as u64,
+                })
+            },
+        )
+        .map_err(db_err)
+    }
+
+    pub fn save_keeper(&self, row: &KeeperRow) -> Result<(), String> {
+        let updated_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO keeper
+                (id, license_level, exam_best, exam_attempts, last_exam_at, updated_at)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET
+                license_level = excluded.license_level,
+                exam_best = excluded.exam_best,
+                exam_attempts = excluded.exam_attempts,
+                last_exam_at = excluded.last_exam_at,
+                updated_at = excluded.updated_at",
+            rusqlite::params![
+                row.license_level,
+                row.exam_best,
+                row.exam_attempts,
+                row.last_exam_at as i64,
+                updated_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+        Ok(())
+    }
+
+    /// 每日科普状态：上次展示的日期键与条目下标。
+    pub fn tip_state(&self) -> Result<(String, i64), String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.query_row(
+            "SELECT day_key, tip_index FROM daily_tip WHERE id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(db_err)
+    }
+
+    pub fn save_tip(&self, day_key: &str, tip_index: i64) -> Result<(), String> {
+        let updated_at = now_secs()?;
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        conn.execute(
+            "INSERT INTO daily_tip (id, day_key, tip_index, updated_at)
+             VALUES (1, ?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET
+                day_key = excluded.day_key,
+                tip_index = excluded.tip_index,
+                updated_at = excluded.updated_at",
+            rusqlite::params![day_key, tip_index, updated_at as i64],
+        )
+        .map_err(db_err)?;
+        Ok(())
+    }
+
+    pub fn hatch_count(&self) -> Result<i64, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        count(&conn, "SELECT COUNT(*) FROM hatch_record")
+    }
+
+    pub fn real_log_count(&self) -> Result<i64, String> {
+        let conn = self.conn.lock().expect("store 锁 poisoned");
+        count(&conn, "SELECT COUNT(*) FROM real_logs")
+    }
+}
+
+fn count(conn: &Connection, sql: &str) -> Result<i64, String> {
+    conn.query_row(sql, [], |row| row.get(0)).map_err(db_err)
+}
+
+fn read_rescue(row: &rusqlite::Row<'_>) -> rusqlite::Result<RescueRow> {
+    Ok(RescueRow {
+        id: row.get(0)?,
+        species_code: row.get(1)?,
+        iucn: row.get(2)?,
+        stage: row.get(3)?,
+        health: row.get(4)?,
+        created_at: row.get::<_, i64>(5)? as u64,
+        updated_at: row.get::<_, i64>(6)? as u64,
+    })
+}
+
+fn now_secs() -> Result<u64, String> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .map_err(|err| err.to_string())
 }
 
 fn read_tank(row: &rusqlite::Row<'_>) -> rusqlite::Result<TankRow> {
@@ -881,6 +1600,197 @@ mod tests {
         assert_eq!(list[0].sex, "female");
         assert_eq!(list[0].days, 60);
         assert!((list[0].quality - 78.4).abs() < f32::EPSILON);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn real_journal_roundtrip() {
+        let path = temp_path("real-journal");
+        let store = Store::open(&path).expect("打开数据库");
+
+        let pet = store
+            .add_real_pet(&NewRealPet {
+                species_code: "cuora_flavomarginata",
+                name: "小缘",
+                acquired_at: "2025-04-12",
+                price_minor: 68000,
+                currency: "CNY",
+                source: "人工繁育",
+                notes: "来自本地繁育者",
+                shell_length_mm: Some(78.0),
+                weight_g: Some(96.5),
+            })
+            .expect("录入真实龟");
+        assert!(pet.id > 0);
+        assert_eq!(pet.name, "小缘");
+
+        let log = store
+            .add_real_log(&NewRealLog {
+                pet_id: pet.id,
+                kind: "measure",
+                note: "第一次称重",
+                weight_g: Some(98.2),
+                shell_length_mm: Some(79.0),
+                cost_minor: 0,
+                logged_at: 1_760_000_000,
+            })
+            .expect("写入记录");
+        assert_eq!(log.pet_id, pet.id);
+
+        let pets = store.list_real_pets().expect("列出真实龟");
+        assert_eq!(pets.len(), 1);
+        assert!((pets[0].weight_g.unwrap() - 98.2).abs() < f32::EPSILON);
+
+        let logs = store.list_real_logs(pet.id, 50).expect("时间线");
+        assert_eq!(logs.len(), 1);
+        assert_eq!(logs[0].note, "第一次称重");
+
+        let summary = store.real_log_summary().expect("统计");
+        assert_eq!(summary[0].0, pet.id);
+        assert_eq!(summary[0].1, 1);
+
+        // 首次录入自动标记为「已养」
+        let notes = store.list_species_notes().expect("图鉴手记");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].status, "kept");
+        assert_eq!(notes[0].first_kept_at.as_deref(), Some("2025-04-12"));
+
+        store
+            .set_real_photo(pet.id, "photos/pet-1-1.jpg")
+            .expect("写照片");
+        assert_eq!(
+            store.list_real_photos(pet.id, 5).expect("照片列表"),
+            vec!["photos/pet-1-1.jpg".to_string()]
+        );
+
+        let stats = store.real_stats().expect("总览");
+        assert_eq!(stats.pets, 1);
+        assert_eq!(stats.logs, 1);
+        assert_eq!(stats.photos, 1);
+        assert_eq!(stats.spend_minor, 68000);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn species_note_upserts_without_clearing_first_kept() {
+        let path = temp_path("species-note");
+        let store = Store::open(&path).expect("打开数据库");
+
+        store
+            .set_species_note("mauremys_reevesii", "want", "想养一只")
+            .expect("写入想养");
+        let note = store
+            .set_species_note("mauremys_reevesii", "kept", "已经养上了")
+            .expect("改为已养");
+        assert_eq!(note.status, "kept");
+        assert_eq!(note.first_kept_at, None);
+
+        store
+            .add_real_pet(&NewRealPet {
+                species_code: "mauremys_reevesii",
+                name: "阿草",
+                acquired_at: "2026-01-08",
+                price_minor: 12000,
+                currency: "CNY",
+                source: "人工繁育",
+                notes: "",
+                shell_length_mm: None,
+                weight_g: None,
+            })
+            .expect("录入");
+
+        let kept = store
+            .list_species_notes()
+            .expect("读取")
+            .into_iter()
+            .find(|item| item.species_code == "mauremys_reevesii")
+            .expect("应有手记");
+        assert_eq!(kept.status, "kept");
+        assert_eq!(kept.first_kept_at.as_deref(), Some("2026-01-08"));
+        assert_eq!(kept.note, "已经养上了");
+
+        assert!(store.set_species_note("x", "unknown", "").is_err());
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn protection_and_rescue_flow_persist() {
+        let path = temp_path("protection");
+        let store = Store::open(&path).expect("打开数据库");
+
+        let initial = store.protection().expect("初始积分");
+        assert_eq!(initial.points, 0);
+
+        let case = store
+            .add_rescue("cuora_trifasciata", "CR")
+            .expect("接收救助");
+        assert_eq!(case.stage, "intake");
+        assert!((case.health - 40.0).abs() < f32::EPSILON);
+
+        let treated = store
+            .update_rescue(case.id, "treated", 82.0)
+            .expect("更新档案");
+        assert_eq!(treated.stage, "treated");
+
+        let released = store
+            .update_rescue(case.id, "released", 100.0)
+            .expect("放归");
+        assert_eq!(released.stage, "released");
+
+        assert_eq!(store.list_rescues(true).expect("活跃档案").len(), 0);
+        assert_eq!(store.list_rescues(false).expect("全部档案").len(), 1);
+
+        store
+            .save_protection(&ProtectionRow {
+                points: 120,
+                rescues: 1,
+                treated: 1,
+                releases: 1,
+                updated_at: 0,
+            })
+            .expect("写保护积分");
+        let saved = store.protection().expect("读取保护积分");
+        assert_eq!(saved.points, 120);
+        assert_eq!(saved.releases, 1);
+        assert!(saved.updated_at > 0);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn keeper_license_and_daily_tip_persist() {
+        let path = temp_path("keeper");
+        let store = Store::open(&path).expect("打开数据库");
+
+        let initial = store.keeper().expect("初始执照");
+        assert_eq!(initial.license_level, 0);
+        assert_eq!(initial.exam_attempts, 0);
+
+        store
+            .save_keeper(&KeeperRow {
+                license_level: 2,
+                exam_best: 92,
+                exam_attempts: 3,
+                last_exam_at: 1_760_000_000,
+            })
+            .expect("保存执照");
+        let saved = store.keeper().expect("读取执照");
+        assert_eq!(saved.license_level, 2);
+        assert_eq!(saved.exam_best, 92);
+
+        let (day, index) = store.tip_state().expect("科普状态");
+        assert_eq!(day, "");
+        assert_eq!(index, 0);
+        store.save_tip("20301", 7).expect("保存科普");
+        let (day, index) = store.tip_state().expect("科普状态");
+        assert_eq!(day, "20301");
+        assert_eq!(index, 7);
+
+        assert_eq!(store.hatch_count().expect("孵化数"), 0);
+        assert_eq!(store.real_log_count().expect("手账记录数"), 0);
 
         let _ = std::fs::remove_file(&path);
     }

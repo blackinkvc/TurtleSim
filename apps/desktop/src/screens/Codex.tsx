@@ -1,4 +1,5 @@
-import { SPECIES, type Species } from '../data/species';
+import { SPECIES, speciesSources, type Species } from '../data/species';
+import { distributionText, introOf } from '../data/intros';
 
 interface CodexProps {
   onSelect: (code: string) => void;
@@ -13,6 +14,8 @@ const IUCN_LABELS: Record<string, string> = {
   NT: '近危',
   LC: '无危',
   DD: '数据缺乏',
+  EX: '灭绝',
+  EW: '野外灭绝',
 };
 
 const HABITAT_LABELS: Record<string, string> = {
@@ -24,6 +27,11 @@ const HABITAT_LABELS: Record<string, string> = {
   forest: '林地',
   savanna: '草原',
   desert: '荒漠',
+  ocean: '海洋',
+  reef: '珊瑚礁',
+  stream: '溪流',
+  estuary: '河口',
+  island: '岛屿',
 };
 
 const DIET_LABELS: Record<string, string> = {
@@ -112,6 +120,9 @@ function CodexCard({
         {species.names.en} · {ERA_LABELS[species.era] ?? species.era}
       </p>
 
+      <p className="codex-intro">{introOf(species)}</p>
+      <p className="codex-region">分布：{distributionText(species)}</p>
+
       <dl className="codex-stats">
         <div>
           <dt>成体</dt>
@@ -152,6 +163,10 @@ function CodexCard({
         {species.envProfile.tempCool[0]}–{species.envProfile.tempCool[1]}℃ · 湿度{' '}
         {species.envProfile.humidity[0]}–{species.envProfile.humidity[1]}% · UVB{' '}
         {species.envProfile.uvbIndex[0]}–{species.envProfile.uvbIndex[1]}
+      </div>
+
+      <div className="codex-source">
+        科普来源：{speciesSources(species).join(' · ')}
       </div>
 
       <div className="codex-foot">

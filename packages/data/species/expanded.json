@@ -1,0 +1,764 @@
+[
+  {
+    "code": "chelonia_mydas",
+    "names": { "zh": "绿海龟", "en": "Green Sea Turtle", "latin": "Chelonia mydas" },
+    "era": "modern",
+    "region": ["tropical-oceans"],
+    "habitat": ["ocean", "reef"],
+    "adultSizeCm": [80, 120],
+    "lifespanYears": [60, 80],
+    "dietType": "herbivore",
+    "careDifficulty": 5,
+    "iucn": "CR",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 16000,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [22, 26],
+      "humidity": [60, 80],
+      "uvbIndex": [3, 5]
+    },
+    "morphBounds": {
+      "shellPattern": ["radial", "marbled"],
+      "albinism": 0.005,
+      "extraScute": 0.02
+    },
+    "model": { "rig": "sea_v1", "glb": "species/chelonia_mydas/model.glb", "scale": 1.8 }
+  },
+  {
+    "code": "eretmochelys_imbricata",
+    "names": { "zh": "玳瑁", "en": "Hawksbill Sea Turtle", "latin": "Eretmochelys imbricata" },
+    "era": "modern",
+    "region": ["tropical-oceans"],
+    "habitat": ["ocean", "reef"],
+    "adultSizeCm": [60, 90],
+    "lifespanYears": [50, 70],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "CR",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 20000,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [22, 26],
+      "humidity": [60, 80],
+      "uvbIndex": [3, 5]
+    },
+    "morphBounds": {
+      "shellPattern": ["marbled", "radial"],
+      "albinism": 0.004,
+      "extraScute": 0.02
+    },
+    "model": { "rig": "sea_v1", "glb": "species/eretmochelys_imbricata/model.glb", "scale": 1.5 }
+  },
+  {
+    "code": "caretta_caretta",
+    "names": { "zh": "蠵龟", "en": "Loggerhead Sea Turtle", "latin": "Caretta caretta" },
+    "era": "modern",
+    "region": ["tropical-oceans", "temperate-oceans"],
+    "habitat": ["ocean", "reef"],
+    "adultSizeCm": [90, 110],
+    "lifespanYears": [60, 80],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "VU",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 15000,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [20, 24],
+      "humidity": [60, 80],
+      "uvbIndex": [3, 5]
+    },
+    "morphBounds": {
+      "shellPattern": ["radial", "concentric"],
+      "albinism": 0.005,
+      "extraScute": 0.02
+    },
+    "model": { "rig": "sea_v1", "glb": "species/caretta_caretta/model.glb", "scale": 1.7 }
+  },
+  {
+    "code": "dermochelys_coriacea",
+    "names": { "zh": "棱皮龟", "en": "Leatherback Sea Turtle", "latin": "Dermochelys coriacea" },
+    "era": "modern",
+    "region": ["global-oceans"],
+    "habitat": ["ocean"],
+    "adultSizeCm": [130, 180],
+    "lifespanYears": [50, 70],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "VU",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 22000,
+    "envProfile": {
+      "tempHot": [20, 24],
+      "tempCool": [16, 20],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["reticulated"],
+      "albinism": 0.002,
+      "extraScute": 0.01
+    },
+    "model": { "rig": "sea_v1", "glb": "species/dermochelys_coriacea/model.glb", "scale": 2.2 }
+  },
+  {
+    "code": "macrochelys_temminckii",
+    "names": { "zh": "大鳄龟", "en": "Alligator Snapping Turtle", "latin": "Macrochelys temminckii" },
+    "era": "modern",
+    "region": ["US"],
+    "habitat": ["river", "lake"],
+    "adultSizeCm": [40, 70],
+    "lifespanYears": [50, 80],
+    "dietType": "carnivore",
+    "careDifficulty": 4,
+    "iucn": "VU",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 4800,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [18, 22],
+      "humidity": [65, 85],
+      "uvbIndex": [1, 3]
+    },
+    "morphBounds": {
+      "shellPattern": ["reticulated", "concentric"],
+      "albinism": 0.02,
+      "extraScute": 0.08
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/macrochelys_temminckii/model.glb", "scale": 1.3 }
+  },
+  {
+    "code": "apalone_ferox",
+    "names": { "zh": "佛罗里达鳖", "en": "Florida Softshell Turtle", "latin": "Apalone ferox" },
+    "era": "modern",
+    "region": ["US"],
+    "habitat": ["river", "pond"],
+    "adultSizeCm": [30, 60],
+    "lifespanYears": [30, 50],
+    "dietType": "carnivore",
+    "careDifficulty": 2,
+    "iucn": "LC",
+    "tradePolicy": "free",
+    "isExtinct": false,
+    "baseValue": 900,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["marbled"],
+      "albinism": 0.03,
+      "extraScute": 0.02
+    },
+    "model": { "rig": "softshell_v1", "glb": "species/apalone_ferox/model.glb", "scale": 1.1 }
+  },
+  {
+    "code": "pelodiscus_sinensis",
+    "names": { "zh": "中华鳖", "en": "Chinese Softshell Turtle", "latin": "Pelodiscus sinensis" },
+    "era": "historic",
+    "region": ["CN", "VN", "KR", "JP"],
+    "habitat": ["pond", "paddy", "river"],
+    "adultSizeCm": [20, 30],
+    "lifespanYears": [30, 50],
+    "dietType": "carnivore",
+    "careDifficulty": 3,
+    "iucn": "VU",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 1200,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["marbled"],
+      "albinism": 0.04,
+      "extraScute": 0.01
+    },
+    "model": { "rig": "softshell_v1", "glb": "species/pelodiscus_sinensis/model.glb", "scale": 0.9 }
+  },
+  {
+    "code": "palea_steindachneri",
+    "names": { "zh": "山瑞鳖", "en": "Wattle-necked Softshell Turtle", "latin": "Palea steindachneri" },
+    "era": "historic",
+    "region": ["CN", "VN"],
+    "habitat": ["stream", "pond"],
+    "adultSizeCm": [30, 40],
+    "lifespanYears": [40, 60],
+    "dietType": "carnivore",
+    "careDifficulty": 4,
+    "iucn": "EN",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 6000,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [18, 22],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["marbled"],
+      "albinism": 0.01,
+      "extraScute": 0.01
+    },
+    "model": { "rig": "softshell_v1", "glb": "species/palea_steindachneri/model.glb", "scale": 1.0 }
+  },
+  {
+    "code": "platysternon_megacephalum",
+    "names": { "zh": "平胸龟", "en": "Big-headed Turtle", "latin": "Platysternon megacephalum" },
+    "era": "historic",
+    "region": ["CN", "VN", "LA", "TH"],
+    "habitat": ["stream", "forest"],
+    "adultSizeCm": [15, 20],
+    "lifespanYears": [20, 30],
+    "dietType": "carnivore",
+    "careDifficulty": 4,
+    "iucn": "CR",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 3800,
+    "envProfile": {
+      "tempHot": [22, 26],
+      "tempCool": [16, 20],
+      "humidity": [70, 90],
+      "uvbIndex": [1, 3]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric"],
+      "albinism": 0.01,
+      "extraScute": 0.04
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/platysternon_megacephalum/model.glb", "scale": 0.75 }
+  },
+  {
+    "code": "sacalia_quadriocellata",
+    "names": { "zh": "四眼斑水龟", "en": "Four-eyed Turtle", "latin": "Sacalia quadriocellata" },
+    "era": "historic",
+    "region": ["CN", "VN", "LA"],
+    "habitat": ["pond", "marsh", "stream"],
+    "adultSizeCm": [12, 18],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 3,
+    "iucn": "EN",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 2600,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [70, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["radial", "concentric"],
+      "albinism": 0.01,
+      "extraScute": 0.05
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/sacalia_quadriocellata/model.glb", "scale": 0.7 }
+  },
+  {
+    "code": "cuora_mccordi",
+    "names": { "zh": "麦科德闭壳龟", "en": "McCord's Box Turtle", "latin": "Cuora mccordi" },
+    "era": "historic",
+    "region": ["CN"],
+    "habitat": ["marsh", "forest"],
+    "adultSizeCm": [12, 15],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "CR",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 30000,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [18, 22],
+      "humidity": [75, 90],
+      "uvbIndex": [1, 3]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric", "marbled"],
+      "albinism": 0.005,
+      "extraScute": 0.03
+    },
+    "model": { "rig": "box_v1", "glb": "species/cuora_mccordi/model.glb", "scale": 0.7 }
+  },
+  {
+    "code": "mauremys_mutica",
+    "names": { "zh": "黄喉拟水龟", "en": "Yellow Pond Turtle", "latin": "Mauremys mutica" },
+    "era": "historic",
+    "region": ["CN", "VN", "JP"],
+    "habitat": ["pond", "stream", "paddy"],
+    "adultSizeCm": [15, 20],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 3,
+    "iucn": "VU",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 2200,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric", "radial"],
+      "albinism": 0.015,
+      "extraScute": 0.05
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/mauremys_mutica/model.glb", "scale": 0.8 }
+  },
+  {
+    "code": "mauremys_sinensis",
+    "names": { "zh": "中华花龟", "en": "Chinese Stripe-necked Turtle", "latin": "Mauremys sinensis" },
+    "era": "historic",
+    "region": ["CN", "VN", "TW"],
+    "habitat": ["pond", "paddy", "marsh"],
+    "adultSizeCm": [15, 25],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 3,
+    "iucn": "EN",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 2400,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["radial", "concentric"],
+      "albinism": 0.015,
+      "extraScute": 0.05
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/mauremys_sinensis/model.glb", "scale": 0.85 }
+  },
+  {
+    "code": "geoclemys_hamiltonii",
+    "names": { "zh": "斑点池龟", "en": "Black Pond Turtle", "latin": "Geoclemys hamiltonii" },
+    "era": "modern",
+    "region": ["IN", "PK", "BD"],
+    "habitat": ["river", "pond"],
+    "adultSizeCm": [25, 35],
+    "lifespanYears": [30, 50],
+    "dietType": "omnivore",
+    "careDifficulty": 4,
+    "iucn": "CR",
+    "tradePolicy": "prohibited",
+    "isExtinct": false,
+    "baseValue": 7000,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["reticulated", "radial"],
+      "albinism": 0.01,
+      "extraScute": 0.04
+    },
+    "model": { "rig": "aquatic_v1", "glb": "species/geoclemys_hamiltonii/model.glb", "scale": 1.0 }
+  },
+  {
+    "code": "kinosternon_scorpioides",
+    "names": { "zh": "蝎形动胸龟", "en": "Scorpion Mud Turtle", "latin": "Kinosternon scorpioides" },
+    "era": "modern",
+    "region": ["MX", "BR", "CO"],
+    "habitat": ["marsh", "pond"],
+    "adultSizeCm": [10, 14],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 2,
+    "iucn": "LC",
+    "tradePolicy": "free",
+    "isExtinct": false,
+    "baseValue": 700,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [65, 85],
+      "uvbIndex": [1, 3]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric"],
+      "albinism": 0.03,
+      "extraScute": 0.06
+    },
+    "model": { "rig": "mud_v1", "glb": "species/kinosternon_scorpioides/model.glb", "scale": 0.6 }
+  },
+  {
+    "code": "terrapene_carolina",
+    "names": { "zh": "卡罗莱纳箱龟", "en": "Eastern Box Turtle", "latin": "Terrapene carolina" },
+    "era": "modern",
+    "region": ["US"],
+    "habitat": ["forest", "marsh"],
+    "adultSizeCm": [12, 16],
+    "lifespanYears": [40, 60],
+    "dietType": "omnivore",
+    "careDifficulty": 4,
+    "iucn": "LC",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 4200,
+    "envProfile": {
+      "tempHot": [22, 26],
+      "tempCool": [16, 20],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric", "marbled"],
+      "albinism": 0.01,
+      "extraScute": 0.04
+    },
+    "model": { "rig": "box_v1", "glb": "species/terrapene_carolina/model.glb", "scale": 0.7 }
+  },
+  {
+    "code": "testudo_graeca",
+    "names": { "zh": "希腊陆龟", "en": "Greek Tortoise", "latin": "Testudo graeca" },
+    "era": "modern",
+    "region": ["GR", "TR", "MA"],
+    "habitat": ["savanna", "forest"],
+    "adultSizeCm": [20, 28],
+    "lifespanYears": [50, 80],
+    "dietType": "herbivore",
+    "careDifficulty": 4,
+    "iucn": "EN",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 5000,
+    "envProfile": {
+      "tempHot": [28, 32],
+      "tempCool": [20, 24],
+      "humidity": [40, 60],
+      "uvbIndex": [3, 5]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric", "radial"],
+      "albinism": 0.01,
+      "extraScute": 0.05
+    },
+    "model": { "rig": "tortoise_v1", "glb": "species/testudo_graeca/model.glb", "scale": 0.9 }
+  },
+  {
+    "code": "stigmochelys_pardalis",
+    "names": { "zh": "豹纹陆龟", "en": "Leopard Tortoise", "latin": "Stigmochelys pardalis" },
+    "era": "modern",
+    "region": ["ZA", "KE", "TZ"],
+    "habitat": ["savanna"],
+    "adultSizeCm": [40, 60],
+    "lifespanYears": [50, 80],
+    "dietType": "herbivore",
+    "careDifficulty": 4,
+    "iucn": "VU",
+    "tradePolicy": "restricted",
+    "isExtinct": false,
+    "baseValue": 9000,
+    "envProfile": {
+      "tempHot": [30, 35],
+      "tempCool": [22, 26],
+      "humidity": [30, 50],
+      "uvbIndex": [4, 6]
+    },
+    "morphBounds": {
+      "shellPattern": ["concentric", "radial"],
+      "albinism": 0.008,
+      "extraScute": 0.04
+    },
+    "model": { "rig": "tortoise_v1", "glb": "species/stigmochelys_pardalis/model.glb", "scale": 1.3 }
+  },
+  {
+    "code": "archelon_ischyros",
+    "names": { "zh": "始祖龟", "en": "Archelon", "latin": "Archelon ischyros" },
+    "era": "prehistoric",
+    "region": ["US"],
+    "habitat": ["ocean"],
+    "adultSizeCm": [300, 460],
+    "lifespanYears": [60, 100],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 9800,
+    "envProfile": {
+      "tempHot": [20, 24],
+      "tempCool": [16, 20],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["radial"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/archelon_ischyros/model.glb", "scale": 3.2 }
+  },
+  {
+    "code": "protostega_gigas",
+    "names": { "zh": "原盖龟", "en": "Protostega", "latin": "Protostega gigas" },
+    "era": "prehistoric",
+    "region": ["US"],
+    "habitat": ["ocean"],
+    "adultSizeCm": [250, 300],
+    "lifespanYears": [50, 80],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 8600,
+    "envProfile": {
+      "tempHot": [20, 24],
+      "tempCool": [16, 20],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["radial"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/protostega_gigas/model.glb", "scale": 2.6 }
+  },
+  {
+    "code": "carbonemys_cofrinii",
+    "names": { "zh": "碳龟", "en": "Carbonemys", "latin": "Carbonemys cofrinii" },
+    "era": "prehistoric",
+    "region": ["CO"],
+    "habitat": ["river", "marsh"],
+    "adultSizeCm": [150, 180],
+    "lifespanYears": [60, 100],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 9000,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [22, 26],
+      "humidity": [70, 90],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/carbonemys_cofrinii/model.glb", "scale": 1.9 }
+  },
+  {
+    "code": "stupendemys_geographicus",
+    "names": { "zh": "巨型侧颈龟", "en": "Stupendemys", "latin": "Stupendemys geographicus" },
+    "era": "prehistoric",
+    "region": ["VE", "BR"],
+    "habitat": ["river", "lake"],
+    "adultSizeCm": [200, 280],
+    "lifespanYears": [60, 100],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 8800,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [22, 26],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric", "radial"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/stupendemys_geographicus/model.glb", "scale": 2.4 }
+  },
+  {
+    "code": "proganochelys_quenstedti",
+    "names": { "zh": "原颚龟", "en": "Proganochelys", "latin": "Proganochelys quenstedti" },
+    "era": "prehistoric",
+    "region": ["DE"],
+    "habitat": ["forest", "marsh"],
+    "adultSizeCm": [60, 80],
+    "lifespanYears": [30, 50],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 7200,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/proganochelys_quenstedti/model.glb", "scale": 1.0 }
+  },
+  {
+    "code": "odontochelys_semitestacea",
+    "names": { "zh": "半甲齿龟", "en": "Odontochelys", "latin": "Odontochelys semitestacea" },
+    "era": "prehistoric",
+    "region": ["CN"],
+    "habitat": ["ocean", "estuary"],
+    "adultSizeCm": [30, 40],
+    "lifespanYears": [20, 30],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 7600,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [22, 26],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/odontochelys_semitestacea/model.glb", "scale": 0.7 }
+  },
+  {
+    "code": "meiolania_platyceps",
+    "names": { "zh": "卷角龟", "en": "Meiolania", "latin": "Meiolania platyceps" },
+    "era": "prehistoric",
+    "region": ["AU", "NC"],
+    "habitat": ["island", "forest"],
+    "adultSizeCm": [200, 250],
+    "lifespanYears": [50, 80],
+    "dietType": "herbivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 8400,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [55, 75],
+      "uvbIndex": [3, 5]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/meiolania_platyceps/model.glb", "scale": 2.2 }
+  },
+  {
+    "code": "testudo_atlas",
+    "names": { "zh": "阿特拉斯陆龟", "en": "Atlas Tortoise", "latin": "Testudo atlas" },
+    "era": "prehistoric",
+    "region": ["IN"],
+    "habitat": ["savanna"],
+    "adultSizeCm": [100, 120],
+    "lifespanYears": [60, 100],
+    "dietType": "herbivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 8000,
+    "envProfile": {
+      "tempHot": [30, 35],
+      "tempCool": [22, 26],
+      "humidity": [30, 50],
+      "uvbIndex": [4, 6]
+    },
+    "morphBounds": { "shellPattern": ["concentric", "radial"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/testudo_atlas/model.glb", "scale": 1.5 }
+  },
+  {
+    "code": "sinemys_lens",
+    "names": { "zh": "中国龟", "en": "Sinemys", "latin": "Sinemys lens" },
+    "era": "prehistoric",
+    "region": ["CN"],
+    "habitat": ["lake", "pond"],
+    "adultSizeCm": [15, 20],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 5800,
+    "envProfile": {
+      "tempHot": [26, 30],
+      "tempCool": [20, 24],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/sinemys_lens/model.glb", "scale": 0.6 }
+  },
+  {
+    "code": "manchurochelys_manchoukuoensis",
+    "names": { "zh": "满洲龟", "en": "Manchurochelys", "latin": "Manchurochelys manchoukuoensis" },
+    "era": "prehistoric",
+    "region": ["CN"],
+    "habitat": ["river", "forest"],
+    "adultSizeCm": [20, 25],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 6000,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [18, 22],
+      "humidity": [65, 85],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/manchurochelys_manchoukuoensis/model.glb", "scale": 0.7 }
+  },
+  {
+    "code": "baena_arenosa",
+    "names": { "zh": "包甲龟", "en": "Baena", "latin": "Baena arenosa" },
+    "era": "prehistoric",
+    "region": ["US"],
+    "habitat": ["river"],
+    "adultSizeCm": [20, 30],
+    "lifespanYears": [20, 30],
+    "dietType": "omnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 5600,
+    "envProfile": {
+      "tempHot": [24, 28],
+      "tempCool": [18, 22],
+      "humidity": [60, 80],
+      "uvbIndex": [2, 4]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/baena_arenosa/model.glb", "scale": 0.8 }
+  },
+  {
+    "code": "eunotosaurus_africanus",
+    "names": { "zh": "真齿龟", "en": "Eunotosaurus", "latin": "Eunotosaurus africanus" },
+    "era": "prehistoric",
+    "region": ["ZA"],
+    "habitat": ["desert"],
+    "adultSizeCm": [20, 30],
+    "lifespanYears": [20, 30],
+    "dietType": "carnivore",
+    "careDifficulty": 5,
+    "iucn": "EX",
+    "tradePolicy": "prohibited",
+    "isExtinct": true,
+    "baseValue": 6200,
+    "envProfile": {
+      "tempHot": [30, 35],
+      "tempCool": [22, 26],
+      "humidity": [30, 50],
+      "uvbIndex": [4, 6]
+    },
+    "morphBounds": { "shellPattern": ["concentric"], "albinism": 0, "extraScute": 0.02 },
+    "model": { "rig": "fossil_v1", "glb": "species/eunotosaurus_africanus/model.glb", "scale": 0.7 }
+  }
+]

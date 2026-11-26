@@ -74,6 +74,9 @@ async function openTab(label) {
   await evaluate(
     `[...document.querySelectorAll('button.tab')].find((b) => b.textContent.includes('${label}')).click()`,
   );
+  await evaluate(
+    `(() => { const el = document.querySelector('.layout'); if (el) el.scrollTop = 0; return el ? el.scrollTop : -1; })()`,
+  );
   await new Promise((resolve) => setTimeout(resolve, 1200));
 }
 
@@ -165,6 +168,16 @@ const geneticsNote = await evaluate(
 console.log('genetics:', geneticsNote);
 await openCodex();
 await shot('codex');
+
+await openTab('演化图谱');
+await shot('evolution');
+await fullShot('evolution-full');
+await openTab('现实手账');
+await shot('real-journal');
+await fullShot('real-journal-full');
+await openTab('保护');
+await shot('protection');
+await fullShot('protection-full');
 
 await pickSpecies(1);
 await shot('terrarium-cuora');

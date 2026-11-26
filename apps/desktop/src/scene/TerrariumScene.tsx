@@ -33,6 +33,8 @@ export interface GenomeLook {
   albino: boolean;
   sizeFactor: number;
   growthRing: number;
+  shellRoundness?: number;
+  seamAlignment?: number;
 }
 
 interface TerrariumSceneProps {
@@ -659,7 +661,7 @@ const KIT_STYLES: Record<TerrariumKit, KitStyle> = {
 };
 
 const TURTLE_GROUND: Record<TerrariumKit, number> = {
-  aquatic: 0.535,
+  aquatic: 0.41,
   rainforest: 0.48,
   marsh: 0.27,
   desert: 0.37,
@@ -716,6 +718,7 @@ export function TerrariumScene({
           action={action}
           onFeed={onFeed}
           genome={genome}
+          kit={kit}
           groundY={TURTLE_GROUND[kit] ?? 0.535}
         />
       ) : null}
@@ -819,9 +822,9 @@ function Terrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[] }) {
         <meshStandardMaterial color="#5b462e" roughness={1} />
       </mesh>
 
-      {/* 水区 */}
-      <mesh position={[-0.55, -0.32, 0]} renderOrder={1}>
-        <boxGeometry args={[1.15, 0.36, 1.56]} />
+      {/* 水区：水面略低于陆区，模拟真实水岸高差 */}
+      <mesh position={[-0.55, -0.42, 0]} renderOrder={1}>
+        <boxGeometry args={[1.15, 0.34, 1.56]} />
         <meshPhysicalMaterial
           color="#3f7f93"
           transparent
@@ -987,7 +990,7 @@ function VariantTerrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[
       </mesh>
 
       {style.water ? (
-        <mesh position={[-0.58, floor + 0.22, 0]} renderOrder={1}>
+        <mesh position={[-0.58, floor + (shallow ? 0.12 : 0.05), 0]} renderOrder={1}>
           <boxGeometry args={[1.18, shallow ? 0.18 : 0.32, 1.56]} />
           <meshPhysicalMaterial
             color={style.water}
@@ -1252,12 +1255,14 @@ function Turtle({
   action,
   onFeed,
   genome,
+  kit,
   groundY = 0.535,
 }: {
   species: string;
   action: TurtleAction;
   onFeed?: () => void;
   genome?: GenomeLook | null;
+  kit?: TerrariumKit;
   groundY?: number;
 }) {
   const root = useRef<THREE.Group>(null);
@@ -1296,16 +1301,17 @@ function Turtle({
 
   const widthScale = Math.min(1.35, Math.max(0.78, style.width / 0.34));
   const domeScale = Math.min(1.4, Math.max(0.72, style.dome / 0.22));
-  const shellW = 0.27 * widthScale;
+  const shellW = 0.27 * widthScale * (0.92 + (look?.shellRoundness ?? 0.7) * 0.16);
   const shellH = 0.19 * domeScale;
-  const shellL = 0.36;
+  const shellL = 0.36 * (1.08 - (look?.shellRoundness ?? 0.7) * 0.16);
+  const seamJitter = (1 - (look?.seamAlignment ?? 0.7)) * 0.02;
   const groupScale = BASE_SCALE * sizeFactor;
 
   const yOnDome = (x: number, z: number) =>
     shellH * Math.sqrt(Math.max(0, 1 - (x / shellW) ** 2 - (z / shellL) ** 2)) * 0.97 + 0.012;
 
-  const vertebral = [-0.16, -0.08, 0, 0.08, 0.16].map((z) => ({
-    z,
+  const vertebral = [-0.16, -0.08, 0, 0.08, 0.16].map((z, index) => ({
+    z: z + Math.sin(index * 1.7) * seamJitter,
     y: yOnDome(0, z),
     tilt: Math.atan2(z, shellL) * 0.72,
   }));
@@ -1322,11 +1328,16 @@ function Turtle({
     if (!turtle) return;
     const t = clock.getElapsedTime();
     const ease = Math.min(1, delta * 3.2);
+    const swim = kit === 'aquatic' || kit === 'rainforest';
+    // 水中受浮力与阻尼影响，垂直方向收敛更慢；陆地上直接贴合地面。
+    const verticalEase = swim ? Math.min(1, delta * 1.6) : Math.min(1, delta * 6);
 
     let targetX = 0.55;
     let targetZ = 0.18;
     let targetYaw = Math.PI + 0.18;
-    let bob = Math.sin(t * 1.15) * 0.006;
+    let bob = swim
+      ? Math.sin(t * 1.35) * 0.008 + Math.sin(t * 2.2) * 0.003
+      : Math.sin(t * 1.15) * 0.006;
 
     if (action === 'walk') {
       const phase = t * 0.55;
@@ -1346,13 +1357,13 @@ function Turtle({
 
     turtle.position.x += (targetX - turtle.position.x) * ease;
     turtle.position.z += (targetZ - turtle.position.z) * ease;
-    turtle.position.y = groundY + bob;
+    turtle.position.y += (groundY + bob - turtle.position.y) * verticalEase;
     turtle.rotation.y += shortestAngle(targetYaw - turtle.rotation.y) * ease;
 
     if (body.current) {
-      const targetTilt = action === 'bask' ? -0.12 : action === 'eat' ? 0.07 : 0;
+      const targetTilt = action === 'bask' ? -0.12 : action === 'eat' ? 0.07 : swim ? 0.02 : 0;
       body.current.rotation.x += (targetTilt - body.current.rotation.x) * ease;
-      body.current.rotation.z = Math.sin(t * 0.9) * 0.012;
+      body.current.rotation.z = Math.sin(t * (swim ? 1.6 : 0.9)) * (swim ? 0.03 : 0.012);
     }
 
     if (head.current) {
@@ -1411,8 +1422,12 @@ function Turtle({
           <sphereGeometry args={[1, 24, 16]} />
           <meshStandardMaterial color={colors.belly} roughness={0.85} />
         </mesh>
-        {[-0.11, 0, 0.11].map((z) => (
-          <mesh key={`seam-${z}`} position={[0, -0.082, z]} scale={[shellW * 0.95, 0.012, 0.005]}>
+        {[-0.11, 0, 0.11].map((z, index) => (
+          <mesh
+            key={`seam-${z}`}
+            position={[Math.sin(index * 2.1) * seamJitter, -0.082, z]}
+            scale={[shellW * 0.95, 0.012, 0.005]}
+          >
             <boxGeometry args={[1, 1, 1]} />
             <meshStandardMaterial color={shifted.seam} roughness={0.9} />
           </mesh>

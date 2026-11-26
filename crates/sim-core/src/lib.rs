@@ -5,7 +5,9 @@
 //! - 一切随机性都必须来自外部传入的种子；
 //! - 同种子、同输入必须得到同结果（跨平台、跨进程）。
 
+pub mod conservation;
 pub mod economy;
+pub mod keeper;
 pub mod genome;
 pub mod habitat;
 pub mod incubation;
@@ -13,6 +15,15 @@ pub mod pet;
 pub mod rng;
 pub mod root_code;
 
+pub use conservation::{
+    can_commercial_sale, intake_points, is_extinct, is_threatened, level_of, release_points,
+    treat_points, treated_health, Origin, ProtectionLevel, SaleDecision, INTAKE_HEALTH,
+    RELEASE_HEALTH,
+};
+pub use keeper::{
+    license_gate, score_exam, tip_for, xp_level, xp_of, ExamQuestion, ExamResult, LicenseGate,
+    DAILY_TIPS, EXAM_QUESTIONS,
+};
 pub use economy::{
     adopt_cost, appraise, recipe_cost, Appraisal, DayReport, Economy, Ingredient, Receipt, Recipe,
     Stock, RECIPES,

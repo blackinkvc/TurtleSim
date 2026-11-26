@@ -8,6 +8,7 @@ import mauremys from '../../../../packages/data/species/mauremys_reevesii.json';
 import sternotherus from '../../../../packages/data/species/sternotherus_odoratus.json';
 import testudo from '../../../../packages/data/species/testudo_hermanni.json';
 import trachemys from '../../../../packages/data/species/trachemys_scripta.json';
+import expanded from '../../../../packages/data/species/expanded.json';
 
 export interface Species {
   code: string;
@@ -35,6 +36,7 @@ export interface Species {
     extraScute: number;
   };
   model: { rig: string; glb: string; scale: number };
+  sources?: string[];
 }
 
 export const SPECIES: Species[] = [
@@ -48,7 +50,19 @@ export const SPECIES: Species[] = [
   testudo,
   centrochelys,
   astrochelys,
+  ...(expanded as Species[]),
 ];
+
+const DEFAULT_SOURCES: Record<string, string[]> = {
+  prehistoric: ['PBDB 古生物数据库', 'Fossilworks 化石库', '《中国古脊椎动物志》'],
+  historic: ['IUCN 红色名录 2024-2', 'TFTSG 龟类名录', 'CITES 附录'],
+  modern: ['IUCN 红色名录 2024-2', 'TFTSG 龟类名录', 'CITES 附录'],
+};
+
+/** 科普卡的资料来源：物种自带优先，否则按时代给出可查询的权威数据库。 */
+export function speciesSources(species: Species): string[] {
+  return species.sources ?? DEFAULT_SOURCES[species.era] ?? DEFAULT_SOURCES.modern;
+}
 
 export function findSpecies(code: string): Species {
   return SPECIES.find((item) => item.code === code) ?? SPECIES[0];

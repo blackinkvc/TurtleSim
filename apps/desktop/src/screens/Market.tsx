@@ -1,9 +1,12 @@
 import { formatCoins, type Appraisal, type EconomyView, type RecipeItem } from '../lib/economy';
+import { gateMissing, type KeeperView, type LicenseGate } from '../lib/keeper';
 
 interface MarketProps {
   econ: EconomyView | null;
   appraisal: Appraisal | null;
   speciesName: string;
+  keeper: KeeperView | null;
+  licenseGate: LicenseGate | null;
   busy: boolean;
   note: string;
   onBuy: (key: string, qty: number) => void;
@@ -30,6 +33,8 @@ export function Market({
   econ,
   appraisal,
   speciesName,
+  keeper,
+  licenseGate,
   busy,
   note,
   onBuy,
@@ -48,6 +53,11 @@ export function Market({
       </section>
     );
   }
+
+  const adoptCost = appraisal
+    ? Math.round((appraisal.adoptCost * (licenseGate?.costPercent ?? 100)) / 100)
+    : 0;
+  const missing = gateMissing(licenseGate, keeper, econ.cash, adoptCost);
 
   return (
     <section className="market" aria-label="经营面板">
@@ -187,20 +197,36 @@ export function Market({
           ) : (
             <>
               <p className="muted">生态箱空置。可引进一只 {speciesName} 幼体继续经营。</p>
+              {licenseGate ? (
+                <div className="license-gate">
+                  <strong>{licenseGate.title}</strong>
+                  <p className="muted small">
+                    需要执照 Lv.{licenseGate.level} · 养龟经验 {licenseGate.xp} · 准入金{' '}
+                    {formatCoins(adoptCost)} 币（保护物种 2 倍）
+                  </p>
+                  <p className={`small ${missing.length === 0 ? 'ok' : 'warn'}`}>
+                    {missing.length === 0 ? '准入条件已满足' : `还差：${missing.join('；')}`}
+                  </p>
+                </div>
+              ) : null}
               <div className="sell-box">
                 <div>
                   <span>引进价</span>
-                  <strong>{appraisal ? `${formatCoins(appraisal.adoptCost)} 币` : '—'}</strong>
+                  <strong>{appraisal ? `${formatCoins(adoptCost)} 币` : '—'}</strong>
                 </div>
                 <div>
                   <span>现有资金</span>
                   <strong>{formatCoins(econ.cash)} 币</strong>
                 </div>
               </div>
+              <p className="muted small">
+                养龟经验 {keeper?.xp ?? 0}（{keeper?.xpLevel.title ?? '新手'}）· 执照 Lv.
+                {keeper?.licenseLevel ?? 0}
+              </p>
               <button
                 type="button"
                 className="sell-btn"
-                disabled={busy || !appraisal || econ.cash < appraisal.adoptCost}
+                disabled={busy || !appraisal || missing.length > 0}
                 onClick={onAdopt}
               >
                 引进幼体

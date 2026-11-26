@@ -8,13 +8,14 @@ import { PerfProbe, type PerfStats } from './PerfProbe';
 interface TerrariumSceneProps {
   quality: Quality;
   onPerf: (stats: PerfStats) => void;
+  onFeed?: () => void;
 }
 
 /**
  * P0 占位场景：验证真 3D 主场景、相机、光照、画质档位与性能探针。
  * Blender 导出的 GLB 就绪后，用 GLTF 组件替换占位龟与生态箱 kit。
  */
-export function TerrariumScene({ quality, onPerf }: TerrariumSceneProps) {
+export function TerrariumScene({ quality, onPerf, onFeed }: TerrariumSceneProps) {
   return (
     <Canvas
       dpr={dprFor(quality)}
@@ -37,7 +38,7 @@ export function TerrariumScene({ quality, onPerf }: TerrariumSceneProps) {
 
       <Table />
       <Terrarium />
-      <Turtle />
+      <Turtle onFeed={onFeed} />
 
       <OrbitControls
         makeDefault
@@ -156,7 +157,7 @@ function BaskingLamp() {
   );
 }
 
-function Turtle() {
+function Turtle({ onFeed }: { onFeed?: () => void }) {
   const group = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
@@ -170,7 +171,21 @@ function Turtle() {
   });
 
   return (
-    <group ref={group} position={[0.55, 0.5, 0.18]} scale={1.25}>
+    <group
+      ref={group}
+      position={[0.55, 0.5, 0.18]}
+      scale={1.25}
+      onClick={(event) => {
+        event.stopPropagation();
+        onFeed?.();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = '';
+      }}
+    >
       {/* 龟壳 */}
       <mesh castShadow scale={[0.34, 0.17, 0.26]}>
         <sphereGeometry args={[1, 24, 16]} />

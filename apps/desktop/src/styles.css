@@ -3107,3 +3107,126 @@ button.device em {
 .exam-actions button {
   width: auto;
 }
+
+/* ===== 建模选型实验室（#model-lab） ===== */
+
+body.lab-mode {
+  overflow: auto;
+  background: #14130f;
+}
+
+body.lab-mode #root {
+  height: auto;
+  min-height: 100%;
+}
+
+.model-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  color: #efe9db;
+}
+
+.lab-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lab-head h1 {
+  font-size: 22px;
+  letter-spacing: 0.03em;
+}
+
+.lab-head p {
+  max-width: 760px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #b9b2a4;
+}
+
+.lab-count {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #3c3a31;
+  color: #c9c2b3;
+  font-size: 12px;
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lab-card {
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #34322a;
+  background: linear-gradient(180deg, #1f1e19, #181713);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+}
+
+.lab-canvas {
+  position: relative;
+  height: 280px;
+  background: radial-gradient(ellipse at 50% 40%, #2c2b24 0%, #1a1915 62%, #151410 100%);
+}
+
+.lab-no {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 215, 180, 0.18);
+  background: rgba(10, 10, 8, 0.55);
+  color: #e7d9b6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.lab-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px 15px;
+}
+
+.lab-text strong {
+  font-size: 14px;
+}
+
+.lab-text p {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #aaa294;
+}
+
+.lab-foot {
+  font-size: 11px;
+  color: #8b8578;
+}
+
+.lab-foot code {
+  color: #c9c0ac;
+}
+
+@media (max-width: 1100px) {
+  .lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .lab-grid {
+    grid-template-columns: 1fr;
+  }
+}

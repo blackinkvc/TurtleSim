@@ -130,6 +130,17 @@ const report = {
   series: samples,
 };
 
-const suffix = kit === '水龟' ? '' : '-rainforest';
-writeFileSync(`${outDir}/acceptance-report${suffix}.json`, JSON.stringify(report, null, 2));
+const KIT_SLUG = {
+  水龟: '',
+  雨林: '-rainforest',
+  沼泽: '-marsh',
+  沙漠: '-desert',
+  溪流: '-stream',
+  保育: '-nursery',
+};
+const suffix = KIT_SLUG[kit] ?? '-kit';
+writeFileSync(
+  `${outDir}/acceptance-report${suffix}.json`,
+  JSON.stringify(report, null, 2),
+);
 console.log(JSON.stringify({ ...report, series: undefined }, null, 2));

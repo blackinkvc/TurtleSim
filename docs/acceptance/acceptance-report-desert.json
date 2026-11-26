@@ -1,0 +1,104 @@
+{
+  "viewport": "1920x1080",
+  "quality": "low",
+  "kit": "沙漠",
+  "plannedSeconds": 60,
+  "elapsedSeconds": 60,
+  "samples": 12,
+  "qualityValues": [
+    "low"
+  ],
+  "fps": {
+    "min": 138,
+    "p5": 138,
+    "avg": 141.2,
+    "max": 144
+  },
+  "verdict": "pass-60",
+  "series": [
+    {
+      "at": 0,
+      "fps": 140,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 5,
+      "fps": 138,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 10,
+      "fps": 140,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 15,
+      "fps": 144,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 20,
+      "fps": 140,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 25,
+      "fps": 142,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 30,
+      "fps": 140,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 35,
+      "fps": 142,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 40,
+      "fps": 144,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 45,
+      "fps": 142,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 50,
+      "fps": 140,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    },
+    {
+      "at": 55,
+      "fps": 142,
+      "draws": 85,
+      "tris": 17252,
+      "quality": "low"
+    }
+  ]
+}

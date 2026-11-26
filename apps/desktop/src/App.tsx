@@ -8,6 +8,7 @@ import { Market } from './screens/Market';
 import {
   TerrariumScene,
   type CameraFocus,
+  type DecorItem,
   type GenomeLook,
   type TerrariumKit,
   type TurtleAction,
@@ -30,6 +31,47 @@ interface RootPreview {
   rarityLabel: string;
 }
 
+interface EnvValues {
+  hotC: number;
+  coolC: number;
+  humidity: number;
+  uvb: number;
+}
+
+interface DevicesView {
+  heater: number;
+  mister: number;
+  lamp: number;
+  filter: number;
+}
+
+interface AdaptationView {
+  total: number;
+  label: string;
+  advice: string;
+  temp: number;
+  humidity: number;
+  uvb: number;
+  filtration: number;
+}
+
+interface HibernationView {
+  active: boolean;
+  progress: number;
+  wakeRisk: number;
+  supported: boolean;
+}
+
+interface TankSummary {
+  id: number;
+  name: string;
+  species: string;
+  kit: string;
+  adaptation: number;
+  adaptationLabel: string;
+  active: boolean;
+}
+
 interface PetView {
   hunger: number;
   health: number;
@@ -43,6 +85,16 @@ interface PetView {
   cash?: number;
   reputation?: number;
   day?: number;
+  species?: string;
+  seed?: string;
+  kit?: string;
+  tankId?: number;
+  environment?: EnvValues;
+  effective?: EnvValues;
+  devices?: DevicesView;
+  adaptation?: AdaptationView;
+  hibernation?: HibernationView;
+  decor?: DecorItem[];
 }
 
 interface FeedReply {
@@ -75,6 +127,25 @@ interface LoadReply {
   economy?: EconomyView;
 }
 
+interface TanksReply {
+  tanks: TankSummary[];
+  activeId: number;
+}
+
+interface OfflineReply {
+  report: {
+    days: number;
+    minutes: number;
+    hibernating: boolean;
+    hungerDelta: number;
+    healthDelta: number;
+    growthDelta: number;
+    weightDelta: number;
+  };
+  snapshot: PetView;
+  economy: EconomyView;
+}
+
 type FoodKey = 'leafy' | 'insect' | 'pellet';
 
 const FOODS: { key: FoodKey; label: string }[] = [
@@ -82,6 +153,35 @@ const FOODS: { key: FoodKey; label: string }[] = [
   { key: 'insect', label: '昆虫' },
   { key: 'pellet', label: '龟粮' },
 ];
+
+const KITS: { key: TerrariumKit; label: string }[] = [
+  { key: 'aquatic', label: '水龟缸' },
+  { key: 'rainforest', label: '雨林缸' },
+  { key: 'marsh', label: '沼泽缸' },
+  { key: 'desert', label: '沙漠缸' },
+  { key: 'stream', label: '溪流缸' },
+  { key: 'nursery', label: '保育箱' },
+];
+
+const DEVICES: { key: keyof DevicesView; label: string }[] = [
+  { key: 'heater', label: '加热' },
+  { key: 'mister', label: '雾化' },
+  { key: 'lamp', label: 'UVB 灯' },
+  { key: 'filter', label: '过滤' },
+];
+
+const DEVICE_LEVELS = ['关', '低', '中', '高'];
+
+const DECOR_SPOTS: Record<string, { label: string; x: number; z: number; rot: number }> = {
+  rock: { label: '晒石', x: 0.52, z: 0.2, rot: 0.3 },
+  driftwood: { label: '沉木', x: 0.16, z: -0.34, rot: 0.7 },
+  plant: { label: '水草', x: 0.88, z: 0.44, rot: 0 },
+  hide: { label: '躲避', x: 0.6, z: -0.52, rot: 0 },
+  dish: { label: '水碟', x: -0.8, z: 0.46, rot: 0 },
+};
+
+const BASE_ENV: EnvValues = { hotC: 30, coolC: 24, humidity: 70, uvb: 3 };
+const BASE_DEVICES: DevicesView = { heater: 1, mister: 1, lamp: 1, filter: 1 };
 
 const DEMO_ECON: EconomyView = {
   cash: 1200,
@@ -151,7 +251,37 @@ const FALLBACK_PET: PetView = {
   cash: 1200,
   reputation: 50,
   day: 0,
+  species: 'mauremys_reevesii',
+  seed: '20261126',
+  kit: 'aquatic',
+  tankId: 1,
+  environment: BASE_ENV,
+  effective: { hotC: 30, coolC: 24, humidity: 70, uvb: 3 },
+  devices: BASE_DEVICES,
+  adaptation: {
+    total: 93.3,
+    label: '极佳',
+    advice: '环境稳定，保持日常维护即可',
+    temp: 100,
+    humidity: 100,
+    uvb: 100,
+    filtration: 33.3,
+  },
+  hibernation: { active: false, progress: 0, wakeRisk: 0, supported: true },
+  decor: [],
 };
+
+const DEMO_TANKS: TankSummary[] = [
+  {
+    id: 1,
+    name: '1 号缸',
+    species: 'mauremys_reevesii',
+    kit: 'aquatic',
+    adaptation: 93.3,
+    adaptationLabel: '极佳',
+    active: true,
+  },
+];
 
 const PATTERN_LABELS: Record<string, string> = {
   concentric: '同心纹',
@@ -206,6 +336,10 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now());
   const [saveInfo, setSaveInfo] = useState<SaveInfo | null>(null);
   const [saveNote, setSaveNote] = useState('');
+  const [tanks, setTanks] = useState<TankSummary[]>(() => (tauri ? [] : DEMO_TANKS));
+  const [envNote, setEnvNote] = useState('');
+  const [offlineNote, setOfflineNote] = useState('');
+  const [decorNote, setDecorNote] = useState('');
   const [discovered, setDiscovered] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('turtlesim.codex');
@@ -216,6 +350,7 @@ export default function App() {
   });
   const foodRef = useRef<FoodKey>(food);
   foodRef.current = food;
+  const bootedRef = useRef(!tauri);
 
   const recordSpecies = useCallback((code: string) => {
     setDiscovered((prev) => (prev.includes(code) ? prev : [...prev, code]));
@@ -266,6 +401,209 @@ export default function App() {
       // 内核未响应时保持上一份数据
     }
   }, [tauri, species, safeSeed, selectedSpecies]);
+
+  const applyTank = useCallback((view: PetView) => {
+    setPet(view);
+    if (view.species) setSpecies(view.species);
+    if (view.seed) setSeed(view.seed);
+    if (view.kit) setKit(view.kit as TerrariumKit);
+  }, []);
+
+  // 启动时恢复活跃箱位，并拉取全部箱位概览。
+  useEffect(() => {
+    if (!tauri) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const loaded = await invoke<LoadReply>('sim_load');
+        if (!cancelled && loaded.loaded && loaded.snapshot) {
+          applyTank(loaded.snapshot);
+          if (loaded.economy) setEcon(loaded.economy);
+        }
+        const list = await invoke<TanksReply>('sim_tanks');
+        if (!cancelled) setTanks(list.tanks);
+      } catch {
+        // 首次启动无存档时静默跳过
+      } finally {
+        bootedRef.current = true;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tauri, applyTank]);
+
+  // 物种 / 种子变化时同步给内核，适配度与外观都随之更新。
+  useEffect(() => {
+    if (!tauri || !bootedRef.current) return;
+    const timer = window.setTimeout(() => {
+      import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke<PetView>('sim_set_species', { species, seed }))
+        .then((view) => setPet(view))
+        .catch(() => undefined);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [tauri, species, seed]);
+
+  const setEnvironment = useCallback(
+    async (patch: Partial<EnvValues>) => {
+      if (!tauri) {
+        setEnvNote('浏览器预览未连接内核，请在 Tauri 窗口内调整');
+        return;
+      }
+      const next = { ...(pet.environment ?? BASE_ENV), ...patch };
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const view = await invoke<PetView>('sim_set_environment', next);
+        setPet(view);
+        setEnvNote('');
+      } catch (cause) {
+        setEnvNote(typeof cause === 'string' ? cause : '环境调整失败');
+      }
+    },
+    [tauri, pet.environment],
+  );
+
+  const cycleDevice = useCallback(
+    async (key: keyof DevicesView) => {
+      if (!tauri) {
+        setEnvNote('浏览器预览未连接内核，请在 Tauri 窗口内调整');
+        return;
+      }
+      const current = pet.devices ?? BASE_DEVICES;
+      const next = { ...current, [key]: (current[key] + 1) % 4 };
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const view = await invoke<PetView>('sim_set_devices', next);
+        setPet(view);
+      } catch {
+        setEnvNote('设备调整失败，内核未响应');
+      }
+    },
+    [tauri, pet.devices],
+  );
+
+  const toggleHibernate = useCallback(async () => {
+    if (!tauri) {
+      setEnvNote('浏览器预览未连接内核');
+      return;
+    }
+    const on = !(pet.hibernation?.active ?? false);
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const view = await invoke<PetView>('sim_hibernate', { on });
+      setPet(view);
+      setEnvNote(on ? '已进入冬眠：代谢降低，保持低温稳定' : '已结束冬眠：环境回到舒适区间');
+    } catch (cause) {
+      setEnvNote(typeof cause === 'string' ? cause : '冬眠切换失败');
+    }
+  }, [tauri, pet.hibernation?.active]);
+
+  const runOffline = useCallback(async () => {
+    if (!tauri) {
+      setOfflineNote('浏览器预览未连接内核');
+      return;
+    }
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const reply = await invoke<OfflineReply>('sim_offline', { days: 30 });
+      setPet(reply.snapshot);
+      setEcon(reply.economy);
+      const report = reply.report;
+      const sign = (value: number) => (value >= 0 ? '+' : '');
+      setOfflineNote(
+        `离线 ${report.days} 天：健康 ${sign(report.healthDelta)}${report.healthDelta} · 成长 +${report.growthDelta} · 体重 ${sign(report.weightDelta)}${report.weightDelta} g${report.hibernating ? ' · 冬眠中' : ''}`,
+      );
+    } catch (cause) {
+      setOfflineNote(typeof cause === 'string' ? cause : '离线结算失败');
+    }
+  }, [tauri]);
+
+  const toggleDecor = useCallback(
+    async (key: string) => {
+      if (!tauri) {
+        setDecorNote('浏览器预览未连接内核');
+        return;
+      }
+      const spot = DECOR_SPOTS[key];
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const view = await invoke<PetView>('sim_place_decor', {
+          key,
+          x: spot.x,
+          z: spot.z,
+          rot: spot.rot,
+        });
+        setPet(view);
+        const placed = (view.decor ?? []).some((item) => item.key === key);
+        setDecorNote(placed ? `已摆放${spot.label}` : `已收起${spot.label}`);
+      } catch (cause) {
+        setDecorNote(typeof cause === 'string' ? cause : '装饰操作失败');
+      }
+    },
+    [tauri],
+  );
+
+  const clearDecor = useCallback(async () => {
+    if (!tauri) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      setPet(await invoke<PetView>('sim_clear_decor'));
+      setDecorNote('已清空装饰');
+    } catch {
+      setDecorNote('清空装饰失败');
+    }
+  }, [tauri]);
+
+  const switchTank = useCallback(
+    async (id: number) => {
+      if (!tauri) return;
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const reply = await invoke<TanksReply & { snapshot: PetView }>('sim_switch_tank', { id });
+        applyTank(reply.snapshot);
+        setTanks(reply.tanks);
+        setEnvNote(`已切换到 ${reply.tanks.find((item) => item.id === id)?.name ?? '箱位'}`);
+      } catch (cause) {
+        setEnvNote(typeof cause === 'string' ? cause : '切换箱位失败');
+      }
+    },
+    [tauri, applyTank],
+  );
+
+  const createTank = useCallback(async () => {
+    if (!tauri) return;
+    const name = `${tanks.length + 1} 号缸`;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const reply = await invoke<TanksReply & { snapshot: PetView }>('sim_create_tank', {
+        name,
+        species,
+        seed,
+        kit,
+      });
+      applyTank(reply.snapshot);
+      setTanks(reply.tanks);
+      setEnvNote(`已新建 ${name}`);
+    } catch (cause) {
+      setEnvNote(typeof cause === 'string' ? cause : '新建箱位失败');
+    }
+  }, [tauri, tanks.length, species, seed, kit, applyTank]);
+
+  const changeKit = useCallback(
+    async (nextKit: TerrariumKit) => {
+      setKit(nextKit);
+      if (!tauri) return;
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        setPet(await invoke<PetView>('sim_set_kit', { kit: nextKit }));
+      } catch {
+        // 场景仍会按本地状态切换
+      }
+    },
+    [tauri],
+  );
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -543,6 +881,11 @@ export default function App() {
   }
 
   const action = deriveAction(pet, now < eatUntil);
+  const adapt = pet.adaptation;
+  const hib = pet.hibernation;
+  const devices = pet.devices ?? BASE_DEVICES;
+  const env = pet.environment ?? BASE_ENV;
+  const decorated = new Set((pet.decor ?? []).map((item) => item.key));
 
   return (
     <div className="app">
@@ -551,7 +894,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true" />
           <div>
             <h1>TurtleSim · 龟纪</h1>
-            <p>P3 基因与品相 · 孵化 / 鉴定 / 根代码交易</p>
+            <p>P4 生态箱深度打磨 · 环境适配 / 设备 / 冬眠 / 多箱 / 六套件</p>
           </div>
         </div>
 
@@ -661,22 +1004,36 @@ export default function App() {
               petVisible={pet.hasPet !== false}
               genome={genomeLook}
               focus={focus}
+              decor={pet.decor ?? []}
             />
 
             <div className="kit-switch" aria-label="生态箱套件">
-              <button
-                type="button"
-                className={kit === 'aquatic' ? 'active' : ''}
-                onClick={() => setKit('aquatic')}
-              >
-                水龟缸
-              </button>
-              <button
-                type="button"
-                className={kit === 'rainforest' ? 'active' : ''}
-                onClick={() => setKit('rainforest')}
-              >
-                雨林缸
+              {KITS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={kit === item.key ? 'active' : ''}
+                  onClick={() => void changeKit(item.key)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="tank-bar" aria-label="生态箱切换">
+              {tanks.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={item.id === pet.tankId ? 'active' : ''}
+                  title={`${item.species} · 适配 ${item.adaptation.toFixed(0)}`}
+                  onClick={() => void switchTank(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+              <button type="button" className="tank-new" onClick={() => void createTank()}>
+                + 新建
               </button>
             </div>
 
@@ -805,6 +1162,122 @@ export default function App() {
             </article>
 
             <article className="card">
+              <h2>环境与适配</h2>
+              <div className="adapt-head">
+                <span>{selectedSpecies.names.zh}</span>
+                <strong>{adapt ? adapt.total.toFixed(0) : '—'}</strong>
+                <em>{adapt?.label ?? '未连接'}</em>
+              </div>
+              <div className="bar adapt-bar">
+                <div
+                  className="bar-fill"
+                  style={{ width: `${Math.min(100, adapt?.total ?? 0)}%` }}
+                />
+              </div>
+              <p className="muted small">{adapt?.advice ?? '连接内核后显示适配建议'}</p>
+
+              <EnvSlider
+                label="晒点温度"
+                value={env.hotC}
+                min={16}
+                max={42}
+                step={0.5}
+                unit="℃"
+                onChange={(value) => void setEnvironment({ hotC: value })}
+              />
+              <EnvSlider
+                label="冷区温度"
+                value={env.coolC}
+                min={10}
+                max={34}
+                step={0.5}
+                unit="℃"
+                onChange={(value) => void setEnvironment({ coolC: value })}
+              />
+              <EnvSlider
+                label="湿度"
+                value={env.humidity}
+                min={10}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={(value) => void setEnvironment({ humidity: value })}
+              />
+              <EnvSlider
+                label="UVB"
+                value={env.uvb}
+                min={0}
+                max={8}
+                step={0.1}
+                unit=""
+                onChange={(value) => void setEnvironment({ uvb: value })}
+              />
+
+              <div className="adapt-dims">
+                温度 {adapt?.temp?.toFixed(0) ?? '—'} · 湿度 {adapt?.humidity?.toFixed(0) ?? '—'}{' '}
+                · UVB {adapt?.uvb?.toFixed(0) ?? '—'} · 水质 {adapt?.filtration?.toFixed(0) ?? '—'}
+              </div>
+
+              <div className="device-grid">
+                {DEVICES.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="device"
+                    onClick={() => void cycleDevice(item.key)}
+                  >
+                    {item.label}
+                    <em>{DEVICE_LEVELS[devices[item.key]] ?? '关'}</em>
+                  </button>
+                ))}
+              </div>
+
+              <div className="env-actions">
+                <button
+                  type="button"
+                  onClick={() => void toggleHibernate()}
+                  disabled={!hib?.supported}
+                >
+                  {hib?.active ? '结束冬眠' : '进入冬眠'}
+                </button>
+                <button type="button" className="ghost" onClick={() => void runOffline()}>
+                  离线结算 30 天
+                </button>
+              </div>
+
+              {hib?.active ? (
+                <p className="note warn">
+                  冬眠深度 {hib.progress.toFixed(0)}% · 苏醒风险 {hib.wakeRisk.toFixed(0)}%
+                </p>
+              ) : null}
+              {envNote ? <p className="note">{envNote}</p> : null}
+              {offlineNote ? <p className="note">{offlineNote}</p> : null}
+            </article>
+
+            <article className="card">
+              <h2>装饰摆放</h2>
+              <p className="muted small">点击摆放或收起，布局随当前箱位写入存档。</p>
+              <div className="decor-row">
+                {Object.entries(DECOR_SPOTS).map(([key, spot]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={decorated.has(key) ? 'active' : ''}
+                    onClick={() => void toggleDecor(key)}
+                  >
+                    {spot.label}
+                  </button>
+                ))}
+              </div>
+              <div className="save-row">
+                <button type="button" className="ghost" onClick={() => void clearDecor()}>
+                  清空装饰
+                </button>
+              </div>
+              {decorNote ? <p className="note">{decorNote}</p> : null}
+            </article>
+
+            <article className="card">
               <h2>根代码预览</h2>
               <p className="muted">由 Rust 内核确定性推导；同一根代码必得同一只龟。</p>
 
@@ -859,19 +1332,20 @@ export default function App() {
             </article>
 
             <article className="card">
-              <h2>P3 基因与品相</h2>
+              <h2>P4 生态箱深度</h2>
               <ul className="checklist">
-                <li className="done">根代码决定全部外观基因</li>
-                <li className="done">孵化温控 TSD（26–33℃）</li>
-                <li className="done">品相评分与五档稀有度鉴定</li>
-                <li className="done">白化 / 错甲 / 四种纹样接入 3D</li>
-                <li className="done">本地根代码校验与收藏</li>
+                <li className="done">10 物种环境偏好与适配评分</li>
+                <li className="done">加热 / 雾化 / UVB / 过滤四档设备</li>
+                <li className="done">离线 30 天结算与在线 tick 对齐</li>
+                <li className="done">低温冬眠与苏醒风险提示</li>
+                <li className="done">多箱切换、装饰布局与六套场景</li>
               </ul>
               <p className="save-meta">
-                当前物种 {selectedSpecies.names.zh} · 根代码 {preview?.code ?? '推导中…'}
+                当前箱位 {tanks.find((item) => item.id === pet.tankId)?.name ?? '1 号缸'} · 套件{' '}
+                {KITS.find((item) => item.key === kit)?.label ?? '水龟缸'}
               </p>
-              <button type="button" onClick={() => setView('genetics')}>
-                去基因页孵化与鉴定
+              <button type="button" onClick={() => void createTank()}>
+                新建生态箱
               </button>
             </article>
           </aside>
@@ -908,5 +1382,43 @@ function StatBar({
         <div className="bar-fill" style={{ width: `${width}%` }} />
       </div>
     </div>
+  );
+}
+
+function EnvSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="env-slider">
+      <span>
+        {label}
+        <strong>
+          {value.toFixed(step < 1 ? 1 : 0)}
+          {unit}
+        </strong>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   );
 }

@@ -6,8 +6,22 @@ import { antialiasFor, dprFor, shadowsFor, type Quality } from '../lib/quality';
 import { PerfProbe, type PerfStats } from './PerfProbe';
 
 export type TurtleAction = 'idle' | 'eat' | 'walk' | 'bask';
-export type TerrariumKit = 'aquatic' | 'rainforest';
+export type TerrariumKit =
+  | 'aquatic'
+  | 'rainforest'
+  | 'marsh'
+  | 'desert'
+  | 'stream'
+  | 'nursery';
 export type CameraFocus = 'wide' | 'closeup';
+
+/** 装饰物摆放：坐标位于箱体本地空间。 */
+export interface DecorItem {
+  key: string;
+  x: number;
+  z: number;
+  rot: number;
+}
 
 /** 由根代码推导出的外观参数；未连接内核时传 null 使用物种默认外观。 */
 export interface GenomeLook {
@@ -31,6 +45,7 @@ interface TerrariumSceneProps {
   petVisible?: boolean;
   genome?: GenomeLook | null;
   focus?: CameraFocus;
+  decor?: DecorItem[];
 }
 
 interface TurtleStyle {
@@ -541,6 +556,117 @@ function makeShellTexture(species: string, look: GenomeLook | null): THREE.Canva
   return texture;
 }
 
+interface KitStyle {
+  background: string;
+  fogNear: number;
+  fogFar: number;
+  glass: string;
+  glassOpacity: number;
+  substrate: string;
+  water: string | null;
+  moss: string | null;
+  rock: string;
+  plant: string;
+  lamp: string;
+  tall: number;
+}
+
+const KIT_STYLES: Record<TerrariumKit, KitStyle> = {
+  aquatic: {
+    background: '#161a15',
+    fogNear: 7,
+    fogFar: 14,
+    glass: '#a9d6e5',
+    glassOpacity: 0.16,
+    substrate: '#5b462e',
+    water: '#3f7f93',
+    moss: null,
+    rock: '#7d7568',
+    plant: '#3f6b3a',
+    lamp: '#ffb45c',
+    tall: 1.3,
+  },
+  rainforest: {
+    background: '#101710',
+    fogNear: 6.5,
+    fogFar: 13,
+    glass: '#b8d9c4',
+    glassOpacity: 0.14,
+    substrate: '#3f3122',
+    water: '#4f8296',
+    moss: '#4c6b34',
+    rock: '#6a5238',
+    plant: '#3f6b3a',
+    lamp: '#ffcf8a',
+    tall: 1.5,
+  },
+  marsh: {
+    background: '#121710',
+    fogNear: 6.5,
+    fogFar: 13,
+    glass: '#a8cbb0',
+    glassOpacity: 0.16,
+    substrate: '#4a4128',
+    water: '#557a52',
+    moss: '#5d7a3a',
+    rock: '#6f6a52',
+    plant: '#4f7a3c',
+    lamp: '#ffe0a0',
+    tall: 1.34,
+  },
+  desert: {
+    background: '#1c1710',
+    fogNear: 8,
+    fogFar: 15,
+    glass: '#d9c9a4',
+    glassOpacity: 0.12,
+    substrate: '#b08a55',
+    water: null,
+    moss: null,
+    rock: '#9a805c',
+    plant: '#8a7a3f',
+    lamp: '#ffc46a',
+    tall: 1.14,
+  },
+  stream: {
+    background: '#101619',
+    fogNear: 7,
+    fogFar: 14,
+    glass: '#a9d9e2',
+    glassOpacity: 0.15,
+    substrate: '#4b4a42',
+    water: '#4f8fa0',
+    moss: '#4a6b3c',
+    rock: '#7e827c',
+    plant: '#3d6b46',
+    lamp: '#dbeeff',
+    tall: 1.26,
+  },
+  nursery: {
+    background: '#1a1b17',
+    fogNear: 7,
+    fogFar: 13,
+    glass: '#cfe0cf',
+    glassOpacity: 0.18,
+    substrate: '#6b5a3f',
+    water: '#5d8b93',
+    moss: '#6b8a44',
+    rock: '#8a8272',
+    plant: '#4d7a44',
+    lamp: '#ffe6b8',
+    tall: 1.06,
+  },
+};
+
+const TURTLE_GROUND: Record<TerrariumKit, number> = {
+  aquatic: 0.535,
+  rainforest: 0.48,
+  marsh: 0.27,
+  desert: 0.37,
+  stream: 0.31,
+  nursery: 0.41,
+};
+
 export function TerrariumScene({
   quality,
   onPerf,
@@ -551,10 +677,12 @@ export function TerrariumScene({
   petVisible = true,
   genome = null,
   focus = 'wide',
+  decor = [],
 }: TerrariumSceneProps) {
-  const background = kit === 'rainforest' ? '#101710' : '#161a15';
-  const fogNear = kit === 'rainforest' ? 6.5 : 7;
-  const fogFar = kit === 'rainforest' ? 13 : 14;
+  const style = KIT_STYLES[kit] ?? KIT_STYLES.aquatic;
+  const background = style.background;
+  const fogNear = style.fogNear;
+  const fogFar = style.fogFar;
 
   return (
     <Canvas
@@ -578,12 +706,18 @@ export function TerrariumScene({
       <directionalLight position={[-3.2, 2.4, -2.6]} intensity={0.55} color="#cfe6ff" />
       {/* 正面补光：避免头颈陷入死角，保持角色可读 */}
       <pointLight position={[2.4, 1.9, 3.4]} intensity={2.6} distance={7} color="#fff1d6" />
-      <BaskingLamp />
+      <BaskingLamp color={style.lamp} />
 
       <Table />
-      <Terrarium kit={kit} />
+      <Terrarium kit={kit} decor={decor} />
       {petVisible ? (
-        <Turtle species={species} action={action} onFeed={onFeed} genome={genome} />
+        <Turtle
+          species={species}
+          action={action}
+          onFeed={onFeed}
+          genome={genome}
+          groundY={TURTLE_GROUND[kit] ?? 0.535}
+        />
       ) : null}
 
       <OrbitControls
@@ -659,8 +793,9 @@ function Table() {
   );
 }
 
-function Terrarium({ kit }: { kit: TerrariumKit }) {
-  if (kit === 'rainforest') return <RainforestTerrarium />;
+function Terrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[] }) {
+  if (kit === 'rainforest') return <RainforestTerrarium decor={decor} />;
+  if (kit !== 'aquatic') return <VariantTerrarium kit={kit} decor={decor} />;
 
   return (
     <group position={[0, 0.66, 0]}>
@@ -715,6 +850,8 @@ function Terrarium({ kit }: { kit: TerrariumKit }) {
       <Plant position={[-0.68, -0.3, 0.54]} />
       <Plant position={[0.98, -0.18, 0.52]} />
       <Plant position={[-0.58, -0.3, 0.68]} />
+
+      <DecorLayer items={decor} baseY={-0.27} />
     </group>
   );
 }
@@ -723,7 +860,7 @@ function Terrarium({ kit }: { kit: TerrariumKit }) {
  * 第 2 套生态箱套件：雨林型。更深的腐殖土、苔藓、藤蔓与大型蕨类，
  * 搭配小型水碟代替泳区，适配黄缘、三线等半水栖/陆栖物种。
  */
-function RainforestTerrarium() {
+function RainforestTerrarium({ decor }: { decor: DecorItem[] }) {
   return (
     <group position={[0, 0.66, 0]}>
       {/* 玻璃缸体：更高、更方正，顶部留出灯架空间 */}
@@ -813,8 +950,171 @@ function RainforestTerrarium() {
 
       <Thermometer position={[-1.1, 0.34, 0.8]} />
       <UvbTube position={[-0.5, 0.78, 0]} />
+
+      <DecorLayer items={decor} baseY={-0.34} />
     </group>
   );
+}
+
+/**
+ * 其余四套箱：沼泽 / 沙漠 / 溪流 / 保育。共用结构与材质，只替换底床、
+ * 水区、植被和灯具色调，保证 6 套件在低配下也能稳定 60 帧。
+ */
+function VariantTerrarium({ kit, decor }: { kit: TerrariumKit; decor: DecorItem[] }) {
+  const style = KIT_STYLES[kit];
+  const desert = kit === 'desert';
+  const shallow = kit !== 'aquatic' && kit !== 'rainforest';
+  const floor = -style.tall / 2;
+
+  return (
+    <group position={[0, 0.66, 0]}>
+      <mesh>
+        <boxGeometry args={[2.4, style.tall, 1.7]} />
+        <meshPhysicalMaterial
+          color={style.glass}
+          transparent
+          opacity={style.glassOpacity}
+          roughness={0.06}
+          metalness={0}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+
+      <mesh position={[0, floor + 0.09, 0]} receiveShadow>
+        <boxGeometry args={[2.3, 0.18, 1.6]} />
+        <meshStandardMaterial color={style.substrate} roughness={1} />
+      </mesh>
+
+      {style.water ? (
+        <mesh position={[-0.58, floor + 0.22, 0]} renderOrder={1}>
+          <boxGeometry args={[1.18, shallow ? 0.18 : 0.32, 1.56]} />
+          <meshPhysicalMaterial
+            color={style.water}
+            transparent
+            opacity={0.55}
+            roughness={0.12}
+            depthWrite={false}
+          />
+        </mesh>
+      ) : null}
+
+      <mesh position={[0.62, floor + 0.16, 0]} receiveShadow>
+        <boxGeometry args={[1.0, 0.14, 1.56]} />
+        <meshStandardMaterial color={desert ? '#c9a66a' : style.substrate} roughness={1} />
+      </mesh>
+
+      {(
+        [
+          [-0.88, 0.52, 0.16],
+          [0.96, -0.44, 0.13],
+          [0.3, 0.6, 0.1],
+        ] as const
+      ).map(([x, z, radius], index) => (
+        <mesh key={`rock-${index}`} position={[x, floor + 0.16, z]} castShadow>
+          <icosahedronGeometry args={[radius, 0]} />
+          <meshStandardMaterial color={style.rock} roughness={0.95} />
+        </mesh>
+      ))}
+
+      {!desert
+        ? [0, 1, 2, 3].map((index) => (
+            <mesh
+              key={`reed-${index}`}
+              position={[
+                -0.95 + index * 0.09,
+                floor + 0.42,
+                -0.52 + index * 0.07,
+              ]}
+              rotation={[0.08, index * 0.4, 0.06 - index * 0.03]}
+              castShadow
+            >
+              <cylinderGeometry args={[0.012, 0.016, 0.72 + index * 0.06, 6]} />
+              <meshStandardMaterial color={style.plant} roughness={0.9} />
+            </mesh>
+          ))
+        : null}
+
+      <Hide position={[0.82, floor + 0.17, -0.48]} />
+
+      {style.water ? (
+        <>
+          <mesh position={[-0.82, floor + 0.16, 0.42]} receiveShadow>
+            <cylinderGeometry args={[0.24, 0.2, 0.08, 20]} />
+            <meshStandardMaterial color={style.rock} roughness={0.9} />
+          </mesh>
+          <mesh position={[-0.82, floor + 0.205, 0.42]}>
+            <cylinderGeometry args={[0.2, 0.2, 0.015, 20]} />
+            <meshPhysicalMaterial
+              color={style.water}
+              transparent
+              opacity={0.7}
+              roughness={0.1}
+            />
+          </mesh>
+        </>
+      ) : null}
+
+      <Fern position={[-0.9, floor + 0.2, 0.06]} scale={desert ? 0.5 : 0.8} />
+      <Plant position={[1.0, floor + 0.2, 0.46]} />
+      <Thermometer position={[-1.12, 0.18, 0.82]} />
+      <UvbTube position={[-0.5, style.tall / 2 - 0.12, 0]} />
+
+      <DecorLayer items={decor} baseY={floor + 0.24} />
+    </group>
+  );
+}
+
+function DecorLayer({ items, baseY }: { items: DecorItem[]; baseY: number }) {
+  return (
+    <>
+      {items.map((item) => (
+        <DecorPiece key={`${item.key}-${item.x}-${item.z}`} item={item} baseY={baseY} />
+      ))}
+    </>
+  );
+}
+
+function DecorPiece({ item, baseY }: { item: DecorItem; baseY: number }) {
+  switch (item.key) {
+    case 'rock':
+      return (
+        <mesh position={[item.x, baseY + 0.09, item.z]} rotation={[0, item.rot, 0]} castShadow>
+          <icosahedronGeometry args={[0.14, 0]} />
+          <meshStandardMaterial color="#8b8478" roughness={0.95} />
+        </mesh>
+      );
+    case 'driftwood':
+      return (
+        <mesh
+          position={[item.x, baseY + 0.08, item.z]}
+          rotation={[0.12, item.rot, Math.PI / 2.4]}
+          castShadow
+        >
+          <cylinderGeometry args={[0.055, 0.075, 0.62, 10]} />
+          <meshStandardMaterial color="#5a4632" roughness={0.95} />
+        </mesh>
+      );
+    case 'plant':
+      return <Plant position={[item.x, baseY, item.z]} />;
+    case 'hide':
+      return <Hide position={[item.x, baseY, item.z]} />;
+    case 'dish':
+      return (
+        <group position={[item.x, baseY, item.z]}>
+          <mesh receiveShadow>
+            <cylinderGeometry args={[0.2, 0.17, 0.07, 18]} />
+            <meshStandardMaterial color="#8a7a5f" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.045, 0]}>
+            <cylinderGeometry args={[0.16, 0.16, 0.012, 18]} />
+            <meshPhysicalMaterial color="#4f8296" transparent opacity={0.7} roughness={0.1} />
+          </mesh>
+        </group>
+      );
+    default:
+      return null;
+  }
 }
 
 function Fern({
@@ -921,7 +1221,7 @@ function Plant({ position }: { position: [number, number, number] }) {
   );
 }
 
-function BaskingLamp() {
+function BaskingLamp({ color = '#ffb45c' }: { color?: string }) {
   return (
     <group position={[1.02, 1.9, 0.35]}>
       <mesh position={[0, 0.6, 0]}>
@@ -934,9 +1234,9 @@ function BaskingLamp() {
       </mesh>
       <mesh position={[0, -0.16, 0]}>
         <sphereGeometry args={[0.1, 16, 12]} />
-        <meshStandardMaterial color="#ffd9a0" emissive="#ffb45c" emissiveIntensity={2.2} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.2} />
       </mesh>
-      <pointLight position={[0, -0.4, 0]} intensity={6} distance={4} color="#ffb45c" />
+      <pointLight position={[0, -0.4, 0]} intensity={6} distance={4} color={color} />
     </group>
   );
 }
@@ -952,11 +1252,13 @@ function Turtle({
   action,
   onFeed,
   genome,
+  groundY = 0.535,
 }: {
   species: string;
   action: TurtleAction;
   onFeed?: () => void;
   genome?: GenomeLook | null;
+  groundY?: number;
 }) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -1044,7 +1346,7 @@ function Turtle({
 
     turtle.position.x += (targetX - turtle.position.x) * ease;
     turtle.position.z += (targetZ - turtle.position.z) * ease;
-    turtle.position.y = 0.535 + bob;
+    turtle.position.y = groundY + bob;
     turtle.rotation.y += shortestAngle(targetYaw - turtle.rotation.y) * ease;
 
     if (body.current) {
@@ -1090,7 +1392,7 @@ function Turtle({
   return (
     <group
       ref={root}
-      position={[0.55, 0.535, 0.18]}
+      position={[0.55, groundY, 0.18]}
       scale={groupScale}
       onClick={(event) => {
         event.stopPropagation();

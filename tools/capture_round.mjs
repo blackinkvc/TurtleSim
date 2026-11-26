@@ -117,7 +117,34 @@ await shot('terrarium-closeup');
 await setFocus('全景');
 await setKit('雨林');
 await shot('terrarium-rainforest');
+await setKit('沼泽');
+await shot('terrarium-marsh');
+await setKit('沙漠');
+await shot('terrarium-desert');
+await setKit('溪流');
+await shot('terrarium-stream');
+await setKit('保育');
+await shot('terrarium-nursery');
 await setKit('水龟');
+
+// 摆放三件装饰，记录布局效果
+for (const label of ['晒石', '沉木', '水草']) {
+  await evaluate(
+    `[...document.querySelectorAll('.decor-row button')].find((b) => b.textContent.includes('${label}'))?.click()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 600));
+}
+await shot('terrarium-decor');
+
+// 环境面板：滚动到适配度与设备区域
+await evaluate(`(() => {
+  const panel = document.querySelector('.panel');
+  if (panel) panel.scrollTop = 430;
+  return panel ? panel.scrollTop : -1;
+})()`);
+await new Promise((resolve) => setTimeout(resolve, 700));
+await shot('terrarium-environment');
+
 await openTab('经营');
 await shot('market');
 const marketNote = await evaluate(

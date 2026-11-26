@@ -1694,3 +1694,184 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* P4：多箱、环境控制与装饰摆放 */
+.kit-switch {
+  flex-wrap: wrap;
+  max-width: 430px;
+  border-radius: 14px;
+}
+
+.tank-bar {
+  position: absolute;
+  top: 74px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 460px;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(12, 16, 11, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.tank-bar button {
+  width: auto;
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: transparent;
+  color: #b9b3a3;
+  border: none;
+}
+
+.tank-bar button:hover {
+  color: #f0ecdf;
+}
+
+.tank-bar button.active {
+  background: #e8e2d2;
+  color: #2f3d2a;
+  font-weight: 600;
+}
+
+.tank-bar button.tank-new {
+  color: #d8e6c8;
+  border: 1px dashed rgba(216, 230, 200, 0.45);
+}
+
+.adapt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.adapt-head strong {
+  font-size: 24px;
+  color: #3f6b4f;
+  font-variant-numeric: tabular-nums;
+}
+
+.adapt-head em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e4efe0;
+  color: #35563e;
+}
+
+.adapt-bar {
+  height: 6px;
+  margin-bottom: 6px;
+}
+
+.adapt-bar .bar-fill {
+  background: linear-gradient(90deg, #7fae52, #3f6b4f);
+}
+
+.adapt-dims {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  color: #7d7263;
+  font-variant-numeric: tabular-nums;
+}
+
+.env-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #5d5a4e;
+}
+
+.env-slider > span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.env-slider strong {
+  color: #2f3d2a;
+  font-variant-numeric: tabular-nums;
+}
+
+.env-slider input[type='range'] {
+  width: 100%;
+  accent-color: #6f8f5a;
+}
+
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+button.device {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 11px;
+  border-radius: 8px;
+  background: #f2ecdd;
+  color: #4b4a3f;
+  border: 1px solid #ded3bd;
+}
+
+button.device em {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e4ddc9;
+  color: #5d5a4e;
+}
+
+.env-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.env-actions button {
+  flex: 1;
+  width: auto;
+  padding: 7px 10px;
+  font-size: 11px;
+}
+
+.note.warn {
+  background: #fdf0dd;
+  color: #8a5a25;
+  border-color: #eed3a8;
+}
+
+.decor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.decor-row button {
+  width: auto;
+  padding: 6px 12px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: #f2ecdd;
+  color: #4b4a3f;
+  border: 1px solid #ded3bd;
+}
+
+.decor-row button.active {
+  background: #3f6b4f;
+  color: #f4f1e8;
+  border-color: #3f6b4f;
+}

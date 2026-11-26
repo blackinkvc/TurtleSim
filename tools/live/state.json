@@ -1,10 +1,10 @@
 {
-  "task": "P3 基因与随机品相交付 / 验收通过",
-  "prompt": "P2 收到，继续往下推 P3：基因与随机品相，不用停；龟模型按宝可梦 UNITE 风格重做并修正比例",
-  "action": "实现孵化 TSD、品相评分、稀有度鉴定、根代码收藏；重做龟建模并接入基因外观",
-  "code": "incubation.rs / genome.rs / store v3 / Genetics.tsx / TerrariumScene.tsx",
-  "change": "Rust 56 项测试通过；1080p 水龟 60s min138、雨林 45s min138；截图 6 轮落盘",
-  "tokens": 680000,
+  "task": "P4 生态箱深度打磨 / 验收通过",
+  "prompt": "P3 收到，继续 P4 生态箱深度打磨，不停",
+  "action": "实现 10 物种环境适配、四档设备、冬眠、离线结算、多箱与装饰、六套场景",
+  "code": "habitat.rs / store v4 / lib.rs 命令层 / App.tsx / TerrariumScene.tsx / styles.css",
+  "change": "Rust 63 项测试通过；1080p 低画质 沙漠 60s min138、保育 30s min140；截图 2 轮落盘",
+  "tokens": 780000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

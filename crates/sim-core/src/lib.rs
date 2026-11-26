@@ -7,6 +7,7 @@
 
 pub mod economy;
 pub mod genome;
+pub mod habitat;
 pub mod incubation;
 pub mod pet;
 pub mod rng;
@@ -15,6 +16,10 @@ pub mod root_code;
 pub use economy::{
     adopt_cost, appraise, recipe_cost, Appraisal, DayReport, Economy, Ingredient, Receipt, Recipe,
     Stock, RECIPES,
+};
+pub use habitat::{
+    adaptation, hibernation_state, profile_of, simulate_offline, tick_adapted, Adaptation, Devices,
+    HibernationState, OfflineReport, SpeciesProfile, PROFILES,
 };
 pub use genome::{
     derive as derive_genome, quality_of, rarity_of, rarity_score, Genome, MorphOdds, Quality,

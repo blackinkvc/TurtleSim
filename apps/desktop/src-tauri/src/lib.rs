@@ -3,18 +3,88 @@ mod store;
 use std::sync::Mutex;
 
 use sim_core::{
-    adopt_cost, appraise, derive_genome, environment_ok, hatch, inspect, quality_of, rarity_of,
-    recipe_cost, tick, Economy, Environment, Genome, HatchOutcome, Incubation, Ingredient,
-    InspectLevel, Pet, Recipe, RootCode, RECIPES,
+    adaptation, adopt_cost, appraise, derive_genome, environment_ok, hatch, hibernation_state,
+    inspect, profile_of, quality_of, rarity_of, recipe_cost, simulate_offline, tick_adapted,
+    Devices, Economy, Environment, Genome, HatchOutcome, Incubation, Ingredient, InspectLevel, Pet,
+    Recipe, RootCode, RECIPES,
 };
-use store::{NewHatch, Store};
+use store::{NewHatch, Store, TankRow};
 use tauri::Manager;
 
-/// 桌面端运行时状态：一只龟 + 一套环境参数 + 经济状态。
+/// 一个装饰物的摆放数据。
+#[derive(Debug, Clone, PartialEq)]
+struct DecorItem {
+    key: String,
+    x: f32,
+    z: f32,
+    rot: f32,
+}
+
+fn parse_decor(raw: &str) -> Vec<DecorItem> {
+    serde_json::from_str::<Vec<serde_json::Value>>(raw)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| {
+            Some(DecorItem {
+                key: item.get("key")?.as_str()?.to_string(),
+                x: item.get("x")?.as_f64()? as f32,
+                z: item.get("z")?.as_f64()? as f32,
+                rot: item.get("rot").and_then(|value| value.as_f64()).unwrap_or(0.0) as f32,
+            })
+        })
+        .collect()
+}
+
+fn decor_json(items: &[DecorItem]) -> serde_json::Value {
+    serde_json::Value::Array(
+        items
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "key": item.key,
+                    "x": item.x,
+                    "z": item.z,
+                    "rot": item.rot,
+                })
+            })
+            .collect(),
+    )
+}
+
+/// 当前生态箱的配置：物种、根代码种子、套件、设备与装饰布局。
+#[derive(Debug, Clone, PartialEq)]
+struct SimConfig {
+    tank_id: i64,
+    name: String,
+    species: String,
+    seed: String,
+    kit: String,
+    devices: Devices,
+    decor: Vec<DecorItem>,
+    cold_minutes: u32,
+}
+
+impl Default for SimConfig {
+    fn default() -> Self {
+        Self {
+            tank_id: 1,
+            name: "1 号缸".to_string(),
+            species: "mauremys_reevesii".to_string(),
+            seed: "20261126".to_string(),
+            kit: "aquatic".to_string(),
+            devices: Devices::default(),
+            decor: Vec::new(),
+            cold_minutes: 0,
+        }
+    }
+}
+
+/// 桌面端运行时状态：当前箱的龟、环境、设备与经济状态。
 struct SimState {
     pet: Mutex<Pet>,
     env: Mutex<Environment>,
     economy: Mutex<Economy>,
+    config: Mutex<SimConfig>,
 }
 
 impl Default for SimState {
@@ -23,6 +93,7 @@ impl Default for SimState {
             pet: Mutex::new(Pet::default()),
             env: Mutex::new(Environment::default()),
             economy: Mutex::new(Economy::default()),
+            config: Mutex::new(SimConfig::default()),
         }
     }
 }
@@ -35,16 +106,69 @@ impl SimState {
         )
     }
 
-    fn restore(&self, pet: Pet, env: Environment, economy: Economy) {
+    fn config(&self) -> SimConfig {
+        self.config.lock().expect("config 锁 poisoned").clone()
+    }
+
+    fn has_pet(&self) -> bool {
+        self.economy.lock().expect("economy 锁 poisoned").has_pet
+    }
+
+    fn restore(&self, pet: Pet, env: Environment, economy: Economy, config: SimConfig) {
         *self.pet.lock().expect("pet 锁 poisoned") = pet;
         *self.env.lock().expect("env 锁 poisoned") = env;
         *self.economy.lock().expect("economy 锁 poisoned") = economy;
+        *self.config.lock().expect("config 锁 poisoned") = config;
+    }
+
+    fn restore_tank(&self, tank: &TankRow, economy: Economy) {
+        self.restore(
+            tank.pet,
+            tank.env,
+            economy,
+            SimConfig {
+                tank_id: tank.id,
+                name: tank.name.clone(),
+                species: tank.species.clone(),
+                seed: tank.seed.clone(),
+                kit: tank.kit.clone(),
+                devices: tank.devices,
+                decor: parse_decor(&tank.decor),
+                cold_minutes: tank.cold_minutes,
+            },
+        );
+    }
+
+    /// 把内存状态打包成一个可落库的箱位。
+    fn current_tank(&self, updated_at: u64) -> TankRow {
+        let (pet, env) = self.pair();
+        let config = self.config();
+        TankRow {
+            id: config.tank_id,
+            name: config.name,
+            species: config.species,
+            seed: config.seed,
+            kit: config.kit,
+            pet,
+            env,
+            devices: config.devices,
+            decor: decor_json(&config.decor).to_string(),
+            cold_minutes: config.cold_minutes,
+            updated_at,
+        }
     }
 
     fn view(&self) -> serde_json::Value {
         let (pet, env) = self.pair();
-        let snapshot = pet.snapshot(&env);
+        let config = self.config();
+        let profile = profile_of(&config.species);
+        let report = adaptation(&env, &profile, &config.devices);
+        let effective = config.devices.effective(&env, &profile);
+        let hibernation = hibernation_state(&effective, &profile);
         let econ = *self.economy.lock().expect("economy 锁 poisoned");
+        let snapshot = pet.snapshot(&env);
+        let env_ok = report.total >= 70.0;
+
         serde_json::json!({
             "hunger": snapshot.hunger,
             "health": snapshot.health,
@@ -52,12 +176,50 @@ impl SimState {
             "stress": snapshot.stress,
             "weightG": snapshot.weight_g,
             "ageMinutes": snapshot.age_minutes,
-            "envOk": snapshot.env_ok,
+            "envOk": env_ok,
             "status": if econ.has_pet { snapshot.status } else { "生态箱空置，等待引进新龟" },
             "hasPet": econ.has_pet,
             "cash": econ.cash,
             "reputation": round1(econ.reputation),
             "day": econ.day,
+            "species": config.species,
+            "seed": config.seed,
+            "kit": config.kit,
+            "tankId": config.tank_id,
+            "environment": {
+                "hotC": round1(env.hot_c),
+                "coolC": round1(env.cool_c),
+                "humidity": round1(env.humidity),
+                "uvb": round1(env.uvb),
+            },
+            "effective": {
+                "hotC": round1(effective.hot_c),
+                "coolC": round1(effective.cool_c),
+                "humidity": round1(effective.humidity),
+                "uvb": round1(effective.uvb),
+            },
+            "devices": {
+                "heater": config.devices.heater,
+                "mister": config.devices.mister,
+                "lamp": config.devices.lamp,
+                "filter": config.devices.filter,
+            },
+            "adaptation": {
+                "total": report.total,
+                "label": report.label,
+                "advice": report.advice,
+                "temp": report.temp,
+                "humidity": report.humidity,
+                "uvb": report.uvb,
+                "filtration": report.filtration,
+            },
+            "hibernation": {
+                "active": hibernation.active,
+                "progress": hibernation.progress,
+                "wakeRisk": hibernation.wake_risk,
+                "supported": profile.hibernation_c.is_some(),
+            },
+            "decor": decor_json(&config.decor),
         })
     }
 
@@ -202,11 +364,12 @@ fn do_feed_prepared(state: &SimState, recipe: &str) -> Result<serde_json::Value,
 
 fn do_tick(state: &SimState, minutes: u32) -> serde_json::Value {
     let env = *state.env.lock().expect("env 锁 poisoned");
-    let has_pet = state.economy.lock().expect("economy 锁 poisoned").has_pet;
+    let config = state.config();
+    let profile = profile_of(&config.species);
 
-    if has_pet {
+    if state.has_pet() {
         let mut pet = state.pet.lock().expect("pet 锁 poisoned");
-        tick(&mut pet, &env, minutes.min(10_000));
+        tick_adapted(&mut pet, &env, &profile, &config.devices, minutes.min(10_000));
         let age = pet.age_minutes;
         drop(pet);
 
@@ -366,20 +529,33 @@ fn sim_economy(state: tauri::State<'_, SimState>) -> serde_json::Value {
     state.economy_view()
 }
 
-/// 写入本地 SQLite 存档。
+/// 写入本地 SQLite 存档（当前箱位 + 经济）。
 #[tauri::command]
 fn sim_save(
     state: tauri::State<'_, SimState>,
     store: tauri::State<'_, Store>,
 ) -> Result<serde_json::Value, String> {
-    let (pet, env) = state.pair();
-    let econ = *state.economy.lock().expect("economy 锁 poisoned");
-    let updated_at = store.save(&pet, &env, &econ)?;
+    let updated_at = persist(&state, &store)?;
     Ok(serde_json::json!({
         "saved": true,
         "updatedAt": updated_at,
         "path": store.path(),
     }))
+}
+
+fn persist(state: &SimState, store: &Store) -> Result<u64, String> {
+    let (pet, env) = state.pair();
+    let econ = *state.economy.lock().expect("economy 锁 poisoned");
+    let mut tank = state.current_tank(0);
+    let (id, updated_at) = store.save_tank(&tank)?;
+    store.save(&pet, &env, &econ)?;
+
+    if id != tank.id {
+        tank.id = id;
+        state.config.lock().expect("config 锁 poisoned").tank_id = id;
+        store.set_active(id)?;
+    }
+    Ok(updated_at)
 }
 
 /// 读取存档并恢复到运行时状态；无存档时返回 loaded=false。
@@ -392,7 +568,21 @@ fn sim_load(
         return Ok(serde_json::json!({ "loaded": false }));
     };
 
-    state.restore(saved.pet, saved.env, saved.economy);
+    let economy = saved.economy;
+    let tank = TankRow {
+        id: saved.tank_id,
+        name: saved.name,
+        species: saved.species,
+        seed: saved.seed,
+        kit: saved.kit,
+        pet: saved.pet,
+        env: saved.env,
+        devices: saved.devices,
+        decor: saved.decor,
+        cold_minutes: saved.cold_minutes,
+        updated_at: saved.updated_at,
+    };
+    state.restore_tank(&tank, economy);
     Ok(serde_json::json!({
         "loaded": true,
         "updatedAt": saved.updated_at,
@@ -412,6 +602,303 @@ fn sim_save_info(store: tauri::State<'_, Store>) -> Result<serde_json::Value, St
         "path": store.path(),
         "schemaVersion": store.schema_version(),
     }))
+}
+
+/// P4：可选的六套生态箱套件。
+const KITS: [&str; 6] = [
+    "aquatic",
+    "rainforest",
+    "marsh",
+    "desert",
+    "stream",
+    "nursery",
+];
+
+fn tanks_json(store: &Store) -> Result<serde_json::Value, String> {
+    let active = store.active_tank_id()?;
+    let rows = store.tanks()?;
+    let list: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|row| {
+            let profile = profile_of(&row.species);
+            let report = adaptation(&row.env, &profile, &row.devices);
+            serde_json::json!({
+                "id": row.id,
+                "name": row.name,
+                "species": row.species,
+                "kit": row.kit,
+                "adaptation": report.total,
+                "adaptationLabel": report.label,
+                "active": row.id == active,
+            })
+        })
+        .collect();
+
+    Ok(serde_json::json!({ "tanks": list, "activeId": active }))
+}
+
+/// P4：调整温度、湿度与 UVB 设定值。
+#[tauri::command]
+fn sim_set_environment(
+    hot_c: f32,
+    cool_c: f32,
+    humidity: f32,
+    uvb: f32,
+    state: tauri::State<'_, SimState>,
+) -> serde_json::Value {
+    let mut env = state.env.lock().expect("env 锁 poisoned");
+    env.hot_c = hot_c.clamp(0.0, 45.0);
+    env.cool_c = cool_c.clamp(0.0, 45.0);
+    env.humidity = humidity.clamp(0.0, 100.0);
+    env.uvb = uvb.clamp(0.0, 10.0);
+    drop(env);
+    state.view()
+}
+
+/// P4：调整自动化设备档位（加热 / 雾化 / UVB 灯 / 过滤）。
+#[tauri::command]
+fn sim_set_devices(
+    heater: u8,
+    mister: u8,
+    lamp: u8,
+    filter: u8,
+    state: tauri::State<'_, SimState>,
+) -> serde_json::Value {
+    state.config.lock().expect("config 锁 poisoned").devices =
+        Devices::new(heater, mister, lamp, filter);
+    state.view()
+}
+
+/// P4：切换当前箱的物种与根代码种子。
+#[tauri::command]
+fn sim_set_species(
+    species: String,
+    seed: String,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    let species = species.trim();
+    if !sim_core::PROFILES.iter().any(|item| item.code == species) {
+        return Err("未知物种代码".to_string());
+    }
+    let mut config = state.config.lock().expect("config 锁 poisoned");
+    config.species = species.to_string();
+    config.seed = seed.trim().to_string();
+    drop(config);
+    Ok(state.view())
+}
+
+/// P4：切换当前箱的场景套件。
+#[tauri::command]
+fn sim_set_kit(kit: String, state: tauri::State<'_, SimState>) -> Result<serde_json::Value, String> {
+    let kit = kit.trim();
+    if !KITS.contains(&kit) {
+        return Err("未知套件".to_string());
+    }
+    state.config.lock().expect("config 锁 poisoned").kit = kit.to_string();
+    Ok(state.view())
+}
+
+/// P4：全部生态箱概览（含各自适配度）。
+#[tauri::command]
+fn sim_tanks(store: tauri::State<'_, Store>) -> Result<serde_json::Value, String> {
+    tanks_json(&store)
+}
+
+/// P4：新建生态箱并切换到新箱。
+#[tauri::command]
+fn sim_create_tank(
+    name: String,
+    species: String,
+    seed: String,
+    kit: String,
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let name = name.trim();
+    let species = species.trim();
+    let seed = seed.trim();
+    let kit = kit.trim();
+    if name.is_empty() {
+        return Err("箱名不能为空".to_string());
+    }
+    if !sim_core::PROFILES.iter().any(|item| item.code == species) {
+        return Err("未知物种代码".to_string());
+    }
+    if !KITS.contains(&kit) {
+        return Err("未知套件".to_string());
+    }
+
+    let updated_at = persist(&state, &store)?;
+    let row = store.create_tank(name, species, seed, kit)?;
+    let econ = *state.economy.lock().expect("economy 锁 poisoned");
+    state.restore_tank(&row, econ);
+
+    let mut reply = tanks_json(&store)?;
+    reply["snapshot"] = state.view();
+    reply["updatedAt"] = serde_json::json!(updated_at);
+    Ok(reply)
+}
+
+/// P4：切换到指定生态箱。
+#[tauri::command]
+fn sim_switch_tank(
+    id: i64,
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    if id != state.config().tank_id {
+        persist(&state, &store)?;
+        let Some(row) = store.tank(id)? else {
+            return Err("箱位不存在".to_string());
+        };
+        let econ = *state.economy.lock().expect("economy 锁 poisoned");
+        store.set_active(id)?;
+        state.restore_tank(&row, econ);
+    }
+
+    let mut reply = tanks_json(&store)?;
+    reply["snapshot"] = state.view();
+    Ok(reply)
+}
+
+/// P4：摆放 / 收起装饰物（同一 key 再次点击即为收起）。
+#[tauri::command]
+fn sim_place_decor(
+    key: String,
+    x: f32,
+    z: f32,
+    rot: f32,
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    let key = key.trim().to_string();
+    if key.is_empty() {
+        return Err("装饰物名称不能为空".to_string());
+    }
+
+    let mut config = state.config.lock().expect("config 锁 poisoned");
+    if let Some(index) = config.decor.iter().position(|item| item.key == key) {
+        config.decor.remove(index);
+    } else {
+        if config.decor.len() >= 14 {
+            return Err("装饰物已达上限".to_string());
+        }
+        config.decor.push(DecorItem {
+            key,
+            x: x.clamp(-0.95, 0.95),
+            z: z.clamp(-0.6, 0.6),
+            rot,
+        });
+    }
+    drop(config);
+
+    persist(&state, &store)?;
+    Ok(state.view())
+}
+
+/// P4：清空当前箱的装饰。
+#[tauri::command]
+fn sim_clear_decor(
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    state
+        .config
+        .lock()
+        .expect("config 锁 poisoned")
+        .decor
+        .clear();
+    persist(&state, &store)?;
+    Ok(state.view())
+}
+
+/// P4：离线结算指定天数（1–365），返回变化量与最新快照。
+#[tauri::command]
+fn sim_offline(
+    days: u32,
+    state: tauri::State<'_, SimState>,
+    store: tauri::State<'_, Store>,
+) -> Result<serde_json::Value, String> {
+    do_offline(&state, &store, days)
+}
+
+fn do_offline(state: &SimState, store: &Store, days: u32) -> Result<serde_json::Value, String> {
+    let days = days.clamp(1, 365);
+    let config = state.config();
+    let env = *state.env.lock().expect("env 锁 poisoned");
+    let profile = profile_of(&config.species);
+    let minutes = days.saturating_mul(24 * 60);
+
+    let report = if state.has_pet() {
+        let mut pet = state.pet.lock().expect("pet 锁 poisoned");
+        let report = simulate_offline(&mut pet, &env, &profile, &config.devices, minutes);
+        let age = pet.age_minutes;
+        drop(pet);
+        if let Ok(mut econ) = state.economy.lock() {
+            econ.sync_day(age);
+        }
+        serde_json::json!({
+            "days": days,
+            "minutes": report.minutes,
+            "hibernating": report.hibernating,
+            "hungerDelta": report.hunger_delta,
+            "healthDelta": report.health_delta,
+            "growthDelta": report.growth_delta,
+            "weightDelta": report.weight_delta,
+        })
+    } else {
+        serde_json::json!({
+            "days": days,
+            "minutes": 0,
+            "hibernating": false,
+            "hungerDelta": 0.0,
+            "healthDelta": 0.0,
+            "growthDelta": 0.0,
+            "weightDelta": 0.0,
+        })
+    };
+
+    persist(state, store)?;
+    Ok(serde_json::json!({
+        "report": report,
+        "snapshot": state.view(),
+        "economy": state.economy_view(),
+    }))
+}
+
+/// P4：一键进入 / 结束冬眠（低温静养）。
+#[tauri::command]
+fn sim_hibernate(
+    on: bool,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    do_hibernate(&state, on)
+}
+
+fn do_hibernate(state: &SimState, on: bool) -> Result<serde_json::Value, String> {
+    let config = state.config();
+    let profile = profile_of(&config.species);
+    let mut env = state.env.lock().expect("env 锁 poisoned");
+
+    if on {
+        let Some(threshold) = profile.hibernation_c else {
+            return Err("该物种不建议冬眠".to_string());
+        };
+        env.hot_c = threshold - 1.0;
+        env.cool_c = (threshold - 3.0).max(2.0);
+        env.uvb = 1.0;
+    } else {
+        env.hot_c = mid(profile.hot);
+        env.cool_c = mid(profile.cool);
+        env.humidity = mid(profile.humidity);
+        env.uvb = mid(profile.uvb);
+    }
+    drop(env);
+    Ok(state.view())
+}
+
+fn mid(range: (f32, f32)) -> f32 {
+    (range.0 + range.1) / 2.0
 }
 
 /// 由物种与种子生成根代码与基因组预览。
@@ -704,6 +1191,17 @@ pub fn run() {
             sim_save,
             sim_load,
             sim_save_info,
+            sim_set_environment,
+            sim_set_devices,
+            sim_set_species,
+            sim_set_kit,
+            sim_tanks,
+            sim_create_tank,
+            sim_switch_tank,
+            sim_place_decor,
+            sim_clear_decor,
+            sim_offline,
+            sim_hibernate,
             preview_root_code,
             sim_hatch,
             sim_hatches,
@@ -854,6 +1352,92 @@ mod tests {
         let ok = do_collect(&store, &code, "mauremys_reevesii").expect("收藏");
         assert_eq!(ok["code"], code);
         assert_eq!(store.list_hatches(10).expect("读取")[0].source, "import");
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn same_tank_exposes_species_adaptation_gap() {
+        let state = SimState::default();
+        let grass = state.view()["adaptation"]["total"].as_f64().unwrap();
+
+        state.config.lock().unwrap().species = "centrochelys_sulcata".to_string();
+        let sulcata = state.view()["adaptation"]["total"].as_f64().unwrap();
+
+        assert!(grass >= 85.0, "草龟适配度应较高，实际 {grass}");
+        assert!(sulcata < grass - 15.0, "同箱不同物种应有明显差异");
+        assert_eq!(state.view()["envOk"], false);
+    }
+
+    #[test]
+    fn offline_settlement_reports_and_persists() {
+        let (store, path) = temp_store("offline");
+        let state = SimState::default();
+
+        let reply = do_offline(&state, &store, 30).expect("离线结算");
+
+        assert_eq!(reply["report"]["days"], 30);
+        assert_eq!(reply["report"]["minutes"], 30 * 24 * 60);
+        assert_eq!(reply["snapshot"]["ageMinutes"], 30 * 24 * 60);
+        assert!(reply["report"]["hungerDelta"].as_f64().unwrap() < 0.0);
+
+        let saved = store.load().expect("读取存档").expect("应有存档");
+        assert_eq!(saved.pet.age_minutes, 30 * 24 * 60);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hibernation_only_for_temperate_species() {
+        let state = SimState::default();
+        let view = do_hibernate(&state, true).expect("进入冬眠");
+        assert_eq!(view["hibernation"]["active"], true);
+        assert!(view["environment"]["coolC"].as_f64().unwrap() <= 9.0);
+
+        let awake = do_hibernate(&state, false).expect("结束冬眠");
+        assert_eq!(awake["hibernation"]["active"], false);
+
+        state.config.lock().unwrap().species = "centrochelys_sulcata".to_string();
+        assert!(do_hibernate(&state, true).is_err());
+    }
+
+    #[test]
+    fn switching_tanks_restores_species_devices_and_decor() {
+        let (store, path) = temp_store("switch");
+        let state = SimState::default();
+
+        // 1 号缸改成沙漠箱并落库
+        {
+            let mut config = state.config.lock().unwrap();
+            config.species = "centrochelys_sulcata".to_string();
+            config.kit = "desert".to_string();
+            config.devices = Devices::new(3, 0, 2, 3);
+            config.decor.push(DecorItem {
+                key: "rock".to_string(),
+                x: 0.2,
+                z: 0.1,
+                rot: 0.5,
+            });
+        }
+        let tank = state.current_tank(0);
+        store.save_tank(&tank).expect("保存 1 号缸");
+
+        let second = store
+            .create_tank("2 号缸", "mauremys_reevesii", "99", "marsh")
+            .expect("新建 2 号缸");
+        let econ = *state.economy.lock().unwrap();
+        state.restore_tank(&second, econ);
+
+        assert_eq!(state.config().kit, "marsh");
+        assert_eq!(state.view()["species"], "mauremys_reevesii");
+        assert!(state.view()["decor"].as_array().unwrap().is_empty());
+
+        let back = store.tank(tank.id).expect("读取").expect("存在");
+        state.restore_tank(&back, econ);
+        assert_eq!(state.config().species, "centrochelys_sulcata");
+        assert_eq!(state.config().kit, "desert");
+        assert_eq!(state.config().devices, Devices::new(3, 0, 2, 3));
+        assert_eq!(state.view()["decor"].as_array().unwrap().len(), 1);
 
         let _ = std::fs::remove_file(&path);
     }

@@ -6,6 +6,7 @@ import { antialiasFor, dprFor, shadowsFor, type Quality } from '../lib/quality';
 import { PerfProbe, type PerfStats } from './PerfProbe';
 
 export type TurtleAction = 'idle' | 'eat' | 'walk' | 'bask';
+export type TerrariumKit = 'aquatic' | 'rainforest';
 
 interface TerrariumSceneProps {
   quality: Quality;
@@ -13,6 +14,8 @@ interface TerrariumSceneProps {
   onFeed?: () => void;
   species?: string;
   action?: TurtleAction;
+  kit?: TerrariumKit;
+  petVisible?: boolean;
 }
 
 interface TurtleStyle {
@@ -60,6 +63,17 @@ const TURTLE_STYLES: Record<string, TurtleStyle> = {
     margin: true,
     ear: null,
   },
+  cuora_trifasciata: {
+    shell: '#4a2f22',
+    rim: '#e8c25a',
+    skin: '#c99a52',
+    belly: '#f2e2b0',
+    dome: 0.28,
+    width: 0.34,
+    keels: true,
+    margin: true,
+    ear: null,
+  },
   trachemys_scripta: {
     shell: '#4f8a46',
     rim: '#d9e06a',
@@ -70,6 +84,72 @@ const TURTLE_STYLES: Record<string, TurtleStyle> = {
     keels: false,
     margin: false,
     ear: '#d23c2f',
+  },
+  chelydra_serpentina: {
+    shell: '#5a4c37',
+    rim: '#8f7a55',
+    skin: '#6f6350',
+    belly: '#d9cba6',
+    dome: 0.16,
+    width: 0.4,
+    keels: true,
+    margin: false,
+    ear: null,
+  },
+  graptemys_geographica: {
+    shell: '#5a6b3b',
+    rim: '#d6cf72',
+    skin: '#7c8d54',
+    belly: '#eee6bd',
+    dome: 0.17,
+    width: 0.36,
+    keels: true,
+    margin: false,
+    ear: null,
+  },
+  sternotherus_odoratus: {
+    shell: '#4a3f2d',
+    rim: '#a08a5e',
+    skin: '#6b5a42',
+    belly: '#e3d3ae',
+    dome: 0.22,
+    width: 0.3,
+    keels: true,
+    margin: false,
+    ear: null,
+  },
+  testudo_hermanni: {
+    shell: '#7a6a34',
+    rim: '#cbb85e',
+    skin: '#8f8a55',
+    belly: '#e9dfb8',
+    dome: 0.3,
+    width: 0.36,
+    keels: false,
+    margin: false,
+    ear: null,
+  },
+  centrochelys_sulcata: {
+    shell: '#b08a4f',
+    rim: '#d8bd83',
+    skin: '#c9ae7c',
+    belly: '#e8d8b0',
+    dome: 0.34,
+    width: 0.42,
+    keels: false,
+    margin: true,
+    ear: null,
+  },
+  astrochelys_radiata: {
+    shell: '#3f3a2a',
+    rim: '#f2c94c',
+    skin: '#c7a95c',
+    belly: '#f4e6b8',
+    dome: 0.32,
+    width: 0.38,
+    keels: false,
+    margin: false,
+    ear: null,
   },
 };
 
@@ -98,6 +178,69 @@ const SHELL_PALETTES: Record<string, ShellPalette> = {
     plateB: '#4f9046',
     seam: '#173a19',
     accent: '#e2e878',
+    stripes: true,
+    rings: false,
+  },
+  cuora_trifasciata: {
+    base: '#33201a',
+    plateA: '#553728',
+    plateB: '#42291d',
+    seam: '#120b08',
+    accent: '#e8c25a',
+    stripes: false,
+    rings: false,
+  },
+  chelydra_serpentina: {
+    base: '#3f3426',
+    plateA: '#5b4c37',
+    plateB: '#4b3e2c',
+    seam: '#1a140d',
+    accent: '#8f7a55',
+    stripes: false,
+    rings: false,
+  },
+  graptemys_geographica: {
+    base: '#41522f',
+    plateA: '#5d7140',
+    plateB: '#4c5e35',
+    seam: '#1c2615',
+    accent: '#d6cf72',
+    stripes: true,
+    rings: false,
+  },
+  sternotherus_odoratus: {
+    base: '#332b1e',
+    plateA: '#4b3f2d',
+    plateB: '#3d3324',
+    seam: '#14100a',
+    accent: '#a08a5e',
+    stripes: false,
+    rings: false,
+  },
+  testudo_hermanni: {
+    base: '#5a4f22',
+    plateA: '#7a6a34',
+    plateB: '#6a5c2c',
+    seam: '#241f0d',
+    accent: '#cbb85e',
+    stripes: false,
+    rings: true,
+  },
+  centrochelys_sulcata: {
+    base: '#8a6a35',
+    plateA: '#b08a4f',
+    plateB: '#9a7843',
+    seam: '#3a2c15',
+    accent: '#d8bd83',
+    stripes: false,
+    rings: true,
+  },
+  astrochelys_radiata: {
+    base: '#2c281c',
+    plateA: '#3f3a2a',
+    plateB: '#353020',
+    seam: '#100e08',
+    accent: '#f2c94c',
     stripes: true,
     rings: false,
   },
@@ -278,7 +421,13 @@ export function TerrariumScene({
   onFeed,
   species = 'mauremys_reevesii',
   action = 'idle',
+  kit = 'aquatic',
+  petVisible = true,
 }: TerrariumSceneProps) {
+  const background = kit === 'rainforest' ? '#101710' : '#161a15';
+  const fogNear = kit === 'rainforest' ? 6.5 : 7;
+  const fogFar = kit === 'rainforest' ? 13 : 14;
+
   return (
     <Canvas
       dpr={dprFor(quality)}
@@ -286,8 +435,8 @@ export function TerrariumScene({
       camera={{ position: [2.9, 2.0, 3.45], fov: 40 }}
       gl={{ antialias: antialiasFor(quality), powerPreference: 'high-performance' }}
     >
-      <color attach="background" args={['#161a15']} />
-      <fog attach="fog" args={['#161a15', 7, 14]} />
+      <color attach="background" args={[background]} />
+      <fog attach="fog" args={[background, fogNear, fogFar]} />
 
       <ambientLight intensity={0.68} />
       <hemisphereLight args={['#dfe9ff', '#4a3a28', 0.45]} />
@@ -304,8 +453,8 @@ export function TerrariumScene({
       <BaskingLamp />
 
       <Table />
-      <Terrarium />
-      <Turtle species={species} action={action} onFeed={onFeed} />
+      <Terrarium kit={kit} />
+      {petVisible ? <Turtle species={species} action={action} onFeed={onFeed} /> : null}
 
       <OrbitControls
         makeDefault
@@ -331,7 +480,9 @@ function Table() {
   );
 }
 
-function Terrarium() {
+function Terrarium({ kit }: { kit: TerrariumKit }) {
+  if (kit === 'rainforest') return <RainforestTerrarium />;
+
   return (
     <group position={[0, 0.66, 0]}>
       {/* 玻璃缸体 */}
@@ -385,6 +536,131 @@ function Terrarium() {
       <Plant position={[-0.68, -0.3, 0.54]} />
       <Plant position={[0.98, -0.18, 0.52]} />
       <Plant position={[-0.2, -0.3, 0.62]} />
+    </group>
+  );
+}
+
+/**
+ * 第 2 套生态箱套件：雨林型。更深的腐殖土、苔藓、藤蔓与大型蕨类，
+ * 搭配小型水碟代替泳区，适配黄缘、三线等半水栖/陆栖物种。
+ */
+function RainforestTerrarium() {
+  return (
+    <group position={[0, 0.66, 0]}>
+      {/* 玻璃缸体：更高、更方正，顶部留出灯架空间 */}
+      <mesh>
+        <boxGeometry args={[2.3, 1.5, 1.7]} />
+        <meshPhysicalMaterial
+          color="#b8d9c4"
+          transparent
+          opacity={0.14}
+          roughness={0.06}
+          metalness={0}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* 排水层 */}
+      <mesh position={[0, -0.6, 0]} receiveShadow>
+        <boxGeometry args={[2.22, 0.1, 1.62]} />
+        <meshStandardMaterial color="#5d5346" roughness={1} />
+      </mesh>
+
+      {/* 腐殖土 */}
+      <mesh position={[0, -0.48, 0]} receiveShadow>
+        <boxGeometry args={[2.2, 0.24, 1.6]} />
+        <meshStandardMaterial color="#3f3122" roughness={1} />
+      </mesh>
+
+      {/* 苔藓层：分块铺，避免整片纯色 */}
+      {[
+        [-0.7, 0.22],
+        [-0.1, -0.28],
+        [0.55, 0.35],
+        [0.9, -0.1],
+      ].map(([x, z]) => (
+        <mesh key={`${x}-${z}`} position={[x, -0.34, z]} receiveShadow>
+          <boxGeometry args={[0.52, 0.05, 0.42]} />
+          <meshStandardMaterial color="#4c6b34" roughness={1} />
+        </mesh>
+      ))}
+
+      {/* 沉木：两段交错的圆柱 */}
+      <group position={[-0.32, -0.18, -0.2]} rotation={[0, 0.5, 0.35]}>
+        <mesh castShadow receiveShadow>
+          <cylinderGeometry args={[0.09, 0.12, 1.35, 12]} />
+          <meshStandardMaterial color="#5a4632" roughness={0.95} />
+        </mesh>
+        <mesh position={[0.28, 0.16, 0.12]} rotation={[0, 0, 1.1]} castShadow>
+          <cylinderGeometry args={[0.06, 0.075, 0.7, 10]} />
+          <meshStandardMaterial color="#4d3c2b" roughness={1} />
+        </mesh>
+      </group>
+
+      {/* 树皮躲避 */}
+      <group position={[0.78, -0.28, -0.5]} rotation={[0, -0.35, 0]}>
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.19, 0.2, 0.5, 14, 1, true, 0, Math.PI]} />
+          <meshStandardMaterial color="#6a5238" roughness={1} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+
+      {/* 水碟 */}
+      <mesh position={[-0.78, -0.29, 0.42]} receiveShadow>
+        <cylinderGeometry args={[0.27, 0.23, 0.1, 24]} />
+        <meshStandardMaterial color="#8a7a5f" roughness={0.9} />
+      </mesh>
+      <mesh position={[-0.78, -0.235, 0.42]}>
+        <cylinderGeometry args={[0.22, 0.22, 0.02, 24]} />
+        <meshPhysicalMaterial color="#4f8296" transparent opacity={0.65} roughness={0.1} />
+      </mesh>
+
+      <Fern position={[-0.88, -0.33, -0.55]} scale={1.15} />
+      <Fern position={[0.36, -0.33, 0.5]} scale={0.9} />
+      <Fern position={[1.0, -0.3, 0.5]} scale={0.75} />
+      <Plant position={[-1.02, -0.33, 0.2]} />
+      <Plant position={[0.02, -0.33, -0.62]} />
+
+      {/* 背景藤蔓 */}
+      <mesh position={[-1.06, 0.32, -0.2]} rotation={[0, 0, 0.12]}>
+        <cylinderGeometry args={[0.012, 0.012, 1.5, 6]} />
+        <meshStandardMaterial color="#3f5a30" roughness={0.9} />
+      </mesh>
+      <mesh position={[-0.96, 0.42, 0.28]} rotation={[0.2, 0, -0.08]}>
+        <cylinderGeometry args={[0.01, 0.01, 1.2, 6]} />
+        <meshStandardMaterial color="#456334" roughness={0.9} />
+      </mesh>
+
+      <Thermometer position={[-1.1, 0.34, 0.8]} />
+      <UvbTube position={[-0.5, 0.78, 0]} />
+    </group>
+  );
+}
+
+function Fern({
+  position,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  scale?: number;
+}) {
+  return (
+    <group position={position} scale={scale}>
+      {Array.from({ length: 7 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 7;
+        return (
+          <mesh
+            key={angle}
+            position={[Math.cos(angle) * 0.06, 0.2, Math.sin(angle) * 0.06]}
+            rotation={[Math.cos(angle) * 0.6, angle, Math.sin(angle) * 0.6]}
+            castShadow
+          >
+            <coneGeometry args={[0.05, 0.46, 5]} />
+            <meshStandardMaterial color={index % 2 === 0 ? '#3f6b3a' : '#56854a'} roughness={0.9} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }

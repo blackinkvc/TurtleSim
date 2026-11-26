@@ -1,0 +1,35 @@
+{
+  "code": "centrochelys_sulcata",
+  "names": {
+    "zh": "苏卡达陆龟",
+    "en": "African Spurred Tortoise",
+    "latin": "Centrochelys sulcata"
+  },
+  "era": "modern",
+  "region": ["SD", "ML", "TD"],
+  "habitat": ["savanna", "desert"],
+  "adultSizeCm": [45, 60],
+  "lifespanYears": [50, 70],
+  "dietType": "herbivore",
+  "careDifficulty": 4,
+  "iucn": "VU",
+  "tradePolicy": "restricted",
+  "isExtinct": false,
+  "baseValue": 4200,
+  "envProfile": {
+    "tempHot": [32, 38],
+    "tempCool": [24, 28],
+    "humidity": [30, 50],
+    "uvbIndex": [4, 6]
+  },
+  "morphBounds": {
+    "shellPattern": ["concentric"],
+    "albinism": 0.004,
+    "extraScute": 0.08
+  },
+  "model": {
+    "rig": "terrestrial_v1",
+    "glb": "species/centrochelys_sulcata/model.glb",
+    "scale": 1.45
+  }
+}

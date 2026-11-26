@@ -2,15 +2,28 @@ mod store;
 
 use std::sync::Mutex;
 
-use sim_core::{derive_genome, environment_ok, feed, tick, Environment, FoodKind, Pet, RootCode};
+use sim_core::{
+    adopt_cost, appraise, derive_genome, environment_ok, recipe_cost, tick, Economy, Environment,
+    Ingredient, Pet, Recipe, RootCode, RECIPES,
+};
 use store::Store;
 use tauri::Manager;
 
-/// 桌面端运行时状态：一只龟 + 一套环境参数。
-#[derive(Default)]
+/// 桌面端运行时状态：一只龟 + 一套环境参数 + 经济状态。
 struct SimState {
     pet: Mutex<Pet>,
     env: Mutex<Environment>,
+    economy: Mutex<Economy>,
+}
+
+impl Default for SimState {
+    fn default() -> Self {
+        Self {
+            pet: Mutex::new(Pet::default()),
+            env: Mutex::new(Environment::default()),
+            economy: Mutex::new(Economy::default()),
+        }
+    }
 }
 
 impl SimState {
@@ -21,14 +34,16 @@ impl SimState {
         )
     }
 
-    fn restore(&self, pet: Pet, env: Environment) {
+    fn restore(&self, pet: Pet, env: Environment, economy: Economy) {
         *self.pet.lock().expect("pet 锁 poisoned") = pet;
         *self.env.lock().expect("env 锁 poisoned") = env;
+        *self.economy.lock().expect("economy 锁 poisoned") = economy;
     }
 
     fn view(&self) -> serde_json::Value {
         let (pet, env) = self.pair();
         let snapshot = pet.snapshot(&env);
+        let econ = *self.economy.lock().expect("economy 锁 poisoned");
         serde_json::json!({
             "hunger": snapshot.hunger,
             "health": snapshot.health,
@@ -37,9 +52,86 @@ impl SimState {
             "weightG": snapshot.weight_g,
             "ageMinutes": snapshot.age_minutes,
             "envOk": snapshot.env_ok,
-            "status": snapshot.status,
+            "status": if econ.has_pet { snapshot.status } else { "生态箱空置，等待引进新龟" },
+            "hasPet": econ.has_pet,
+            "cash": econ.cash,
+            "reputation": round1(econ.reputation),
+            "day": econ.day,
         })
     }
+
+    /// 经营面板所需的完整快照。
+    fn economy_view(&self) -> serde_json::Value {
+        let econ = *self.economy.lock().expect("economy 锁 poisoned");
+
+        let market: Vec<serde_json::Value> = Ingredient::ALL
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "key": item.key(),
+                    "label": item.label(),
+                    "basePrice": item.base_price(),
+                    "price": item.price_on(econ.day),
+                    "owned": econ.stock.get(*item),
+                })
+            })
+            .collect();
+
+        let pantry: Vec<serde_json::Value> = RECIPES
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                serde_json::json!({
+                    "key": item.key,
+                    "label": item.label,
+                    "count": econ.prepared[index],
+                })
+            })
+            .collect();
+
+        let recipes: Vec<serde_json::Value> = RECIPES
+            .iter()
+            .enumerate()
+            .map(|(index, item)| recipe_json(item, index, &econ))
+            .collect();
+
+        serde_json::json!({
+            "cash": econ.cash,
+            "reputation": round1(econ.reputation),
+            "day": econ.day,
+            "sales": econ.sales,
+            "hasPet": econ.has_pet,
+            "stockTotal": econ.stock.total(),
+            "stock": {
+                "leafy": econ.stock.leafy,
+                "insect": econ.stock.insect,
+                "pellet": econ.stock.pellet,
+            },
+            "freezer": {
+                "level": econ.freezer_level,
+                "capacity": econ.capacity(),
+                "nextUpgradeCost": econ.next_freezer_cost(),
+            },
+            "pantry": pantry,
+            "market": market,
+            "recipes": recipes,
+        })
+    }
+}
+
+fn recipe_json(recipe: &Recipe, index: usize, econ: &Economy) -> serde_json::Value {
+    serde_json::json!({
+        "key": recipe.key,
+        "label": recipe.label,
+        "cost": recipe_cost(recipe, econ.day),
+        "count": econ.prepared[index],
+        "ready": econ.stock.covers(recipe.inputs),
+        "inputs": {
+            "leafy": recipe.inputs.leafy,
+            "insect": recipe.inputs.insect,
+            "pellet": recipe.inputs.pellet,
+        },
+    })
 }
 
 /// 内核自检：前端启动时调用，确认 Rust 侧版本联通。
@@ -54,10 +146,19 @@ fn sim_snapshot(state: tauri::State<'_, SimState>) -> serde_json::Value {
     state.view()
 }
 
-/// 投喂一次，返回是否吃下与提示文案，并附带最新快照。
+/// 投喂一份基础食材：消耗库存并返回最新快照。
 #[tauri::command]
-fn sim_feed(food: String, state: tauri::State<'_, SimState>) -> serde_json::Value {
+fn sim_feed(food: String, state: tauri::State<'_, SimState>) -> Result<serde_json::Value, String> {
     do_feed(&state, &food)
+}
+
+/// 投喂一份加工成品。
+#[tauri::command]
+fn sim_feed_prepared(
+    recipe: String,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    do_feed_prepared(&state, &recipe)
 }
 
 /// 推进模拟时间（分钟）。前端每 5 秒调用一次，传入 5。
@@ -66,25 +167,53 @@ fn sim_tick(minutes: u32, state: tauri::State<'_, SimState>) -> serde_json::Valu
     do_tick(&state, minutes)
 }
 
-fn do_feed(state: &SimState, food: &str) -> serde_json::Value {
-    let kind = FoodKind::parse(food.trim());
-    let mut pet = state.pet.lock().expect("pet 锁 poisoned");
-    let result = feed(&mut pet, kind);
-    drop(pet);
+fn do_feed(state: &SimState, food: &str) -> Result<serde_json::Value, String> {
+    let ingredient =
+        Ingredient::parse(food).ok_or_else(|| "投喂请使用菜叶 / 昆虫 / 龟粮".to_string())?;
 
-    serde_json::json!({
-        "accepted": result.accepted,
-        "message": result.message,
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let mut pet = state.pet.lock().expect("pet 锁 poisoned");
+    let receipt = econ.feed_raw(ingredient, &mut pet)?;
+    drop(pet);
+    drop(econ);
+
+    Ok(serde_json::json!({
+        "accepted": true,
+        "message": receipt.message,
         "snapshot": state.view(),
-    })
+    }))
+}
+
+fn do_feed_prepared(state: &SimState, recipe: &str) -> Result<serde_json::Value, String> {
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let mut pet = state.pet.lock().expect("pet 锁 poisoned");
+    let receipt = econ.feed_prepared(recipe, &mut pet)?;
+    drop(pet);
+    drop(econ);
+
+    Ok(serde_json::json!({
+        "accepted": true,
+        "message": receipt.message,
+        "snapshot": state.view(),
+        "economy": state.economy_view(),
+    }))
 }
 
 fn do_tick(state: &SimState, minutes: u32) -> serde_json::Value {
     let env = *state.env.lock().expect("env 锁 poisoned");
-    {
+    let has_pet = state.economy.lock().expect("economy 锁 poisoned").has_pet;
+
+    if has_pet {
         let mut pet = state.pet.lock().expect("pet 锁 poisoned");
         tick(&mut pet, &env, minutes.min(10_000));
+        let age = pet.age_minutes;
+        drop(pet);
+
+        if let Ok(mut econ) = state.economy.lock() {
+            econ.sync_day(age);
+        }
     }
+
     state.view()
 }
 
@@ -95,6 +224,147 @@ fn sim_environment_ok(state: tauri::State<'_, SimState>) -> bool {
     environment_ok(&env)
 }
 
+/// 买入基础食材。
+#[tauri::command]
+fn sim_buy(
+    ingredient: String,
+    qty: u32,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    let kind = Ingredient::parse(&ingredient).ok_or_else(|| "未知食材".to_string())?;
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let receipt = econ.buy(kind, qty)?;
+    drop(econ);
+    Ok(receipt_reply(&state, receipt))
+}
+
+/// 加工一份成品饲料。
+#[tauri::command]
+fn sim_craft(
+    recipe: String,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let receipt = econ.craft(&recipe)?;
+    drop(econ);
+    Ok(receipt_reply(&state, receipt))
+}
+
+/// 升级冰柜。
+#[tauri::command]
+fn sim_upgrade_freezer(state: tauri::State<'_, SimState>) -> Result<serde_json::Value, String> {
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let receipt = econ.upgrade_freezer()?;
+    drop(econ);
+    Ok(receipt_reply(&state, receipt))
+}
+
+/// 当前龟的出售估价（不执行交易）。
+#[tauri::command]
+fn sim_appraise(
+    species: String,
+    seed: u64,
+    species_value: i64,
+    trade_policy: String,
+    state: tauri::State<'_, SimState>,
+) -> serde_json::Value {
+    let pet = pet_copy(&state);
+    let genome = derive_genome(&RootCode::new(species.trim(), seed));
+    let reputation = state
+        .economy
+        .lock()
+        .expect("economy 锁 poisoned")
+        .reputation;
+    let appraisal = appraise(&pet, &genome, species_value, &trade_policy, reputation);
+
+    serde_json::json!({
+        "price": appraisal.price,
+        "reputationGain": round1(appraisal.reputation_gain),
+        "sellable": appraisal.sellable,
+        "reason": appraisal.reason,
+        "adoptCost": adopt_cost(species_value),
+    })
+}
+
+/// 出售当前龟：按估价入账、结算口碑，并清空箱位等待引进。
+#[tauri::command]
+fn sim_sell(
+    species: String,
+    seed: u64,
+    species_value: i64,
+    trade_policy: String,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    do_sell(&state, &species, seed, species_value, &trade_policy)
+}
+
+fn do_sell(
+    state: &SimState,
+    species: &str,
+    seed: u64,
+    species_value: i64,
+    trade_policy: &str,
+) -> Result<serde_json::Value, String> {
+    let pet = pet_copy(state);
+    let genome = derive_genome(&RootCode::new(species.trim(), seed));
+
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let appraisal = appraise(&pet, &genome, species_value, trade_policy, econ.reputation);
+    let receipt = econ.apply_sale(appraisal)?;
+    drop(econ);
+
+    *state.pet.lock().expect("pet 锁 poisoned") = Pet::default();
+    Ok(serde_json::json!({
+        "receipt": {
+            "spent": receipt.spent,
+            "earned": receipt.earned,
+            "message": receipt.message,
+        },
+        "price": appraisal.price,
+        "reputationGain": round1(appraisal.reputation_gain),
+        "economy": state.economy_view(),
+        "snapshot": state.view(),
+    }))
+}
+
+/// 引进一只新幼体：扣金币、重置状态，并开始新一局成长。
+#[tauri::command]
+fn sim_adopt(
+    species_value: i64,
+    state: tauri::State<'_, SimState>,
+) -> Result<serde_json::Value, String> {
+    do_adopt(&state, species_value)
+}
+
+fn do_adopt(state: &SimState, species_value: i64) -> Result<serde_json::Value, String> {
+    let mut econ = state.economy.lock().expect("economy 锁 poisoned");
+    let receipt = econ.adopt(species_value)?;
+    drop(econ);
+
+    *state.pet.lock().expect("pet 锁 poisoned") = Pet::default();
+    Ok(receipt_reply(state, receipt))
+}
+
+fn receipt_reply(state: &SimState, receipt: sim_core::Receipt) -> serde_json::Value {
+    serde_json::json!({
+        "spent": receipt.spent,
+        "earned": receipt.earned,
+        "message": receipt.message,
+        "economy": state.economy_view(),
+        "snapshot": state.view(),
+    })
+}
+
+fn pet_copy(state: &SimState) -> Pet {
+    *state.pet.lock().expect("pet 锁 poisoned")
+}
+
+/// 经营面板数据。
+#[tauri::command]
+fn sim_economy(state: tauri::State<'_, SimState>) -> serde_json::Value {
+    state.economy_view()
+}
+
 /// 写入本地 SQLite 存档。
 #[tauri::command]
 fn sim_save(
@@ -102,7 +372,8 @@ fn sim_save(
     store: tauri::State<'_, Store>,
 ) -> Result<serde_json::Value, String> {
     let (pet, env) = state.pair();
-    let updated_at = store.save(&pet, &env)?;
+    let econ = *state.economy.lock().expect("economy 锁 poisoned");
+    let updated_at = store.save(&pet, &env, &econ)?;
     Ok(serde_json::json!({
         "saved": true,
         "updatedAt": updated_at,
@@ -120,12 +391,13 @@ fn sim_load(
         return Ok(serde_json::json!({ "loaded": false }));
     };
 
-    state.restore(saved.pet, saved.env);
+    state.restore(saved.pet, saved.env, saved.economy);
     Ok(serde_json::json!({
         "loaded": true,
         "updatedAt": saved.updated_at,
         "path": store.path(),
         "snapshot": state.view(),
+        "economy": state.economy_view(),
     }))
 }
 
@@ -166,6 +438,10 @@ fn preview_root_code(species: String, seed: u64) -> Result<serde_json::Value, St
     }))
 }
 
+fn round1(value: f32) -> f32 {
+    (value * 10.0).round() / 10.0
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -184,8 +460,16 @@ pub fn run() {
             sim_version,
             sim_snapshot,
             sim_feed,
+            sim_feed_prepared,
             sim_tick,
             sim_environment_ok,
+            sim_buy,
+            sim_craft,
+            sim_upgrade_freezer,
+            sim_appraise,
+            sim_sell,
+            sim_adopt,
+            sim_economy,
             sim_save,
             sim_load,
             sim_save_info,
@@ -207,35 +491,52 @@ mod tests {
         view[key].as_f64().expect("字段应为数字")
     }
 
+    fn state_with_stock(leafy: u32, insect: u32, pellet: u32) -> SimState {
+        let state = SimState::default();
+        state.economy.lock().unwrap().stock = sim_core::Stock::new(leafy, insect, pellet);
+        state
+    }
+
     #[test]
     fn default_state_is_healthy() {
         let state = SimState::default();
         let view = state.view();
         assert_eq!(view["envOk"], true);
+        assert_eq!(view["hasPet"], true);
+        assert_eq!(view["cash"], 1200);
         assert!(number(&view, "health") > 90.0);
         assert!(number(&view, "hunger") > 60.0);
     }
 
     #[test]
     fn feeding_raises_hunger_and_weight() {
-        let state = SimState::default();
+        let state = state_with_stock(0, 3, 0);
         let before = state.view();
-        let reply = do_feed(&state, "insect");
+        let reply = do_feed(&state, "insect").expect("投喂成功");
         let after = reply["snapshot"].clone();
 
         assert_eq!(reply["accepted"], true);
         assert!(number(&after, "hunger") > number(&before, "hunger"));
         assert!(number(&after, "weightG") > number(&before, "weightG"));
+        assert_eq!(state.economy.lock().unwrap().stock.insect, 2);
+    }
+
+    #[test]
+    fn feeding_without_stock_fails() {
+        let state = SimState::default();
+        let err = do_feed(&state, "leafy").unwrap_err();
+        assert!(err.contains("库存为 0"));
     }
 
     #[test]
     fn feeding_refuses_when_full() {
-        let state = SimState::default();
+        let state = state_with_stock(3, 0, 0);
         state.pet.lock().unwrap().hunger = 98.0;
-        let reply = do_feed(&state, "leafy");
+        let err = do_feed(&state, "leafy").unwrap_err();
 
-        assert_eq!(reply["accepted"], false);
-        assert!(reply["message"].as_str().unwrap().contains("饱"));
+        assert!(err.contains("饱"));
+        // 拒绝时不应扣库存
+        assert_eq!(state.economy.lock().unwrap().stock.leafy, 3);
     }
 
     #[test]
@@ -249,5 +550,39 @@ mod tests {
             before["ageMinutes"].as_u64().unwrap() + 120
         );
         assert!(number(&after, "hunger") < number(&before, "hunger"));
+    }
+
+    #[test]
+    fn tick_advances_economy_day() {
+        let state = SimState::default();
+        let view = do_tick(&state, 1_440);
+        assert_eq!(view["day"], 1);
+    }
+
+    #[test]
+    fn selling_clears_tank_and_returns_cash() {
+        let state = SimState::default();
+        let before = state.view()["cash"].as_i64().unwrap();
+        state.pet.lock().unwrap().growth = 90.0;
+
+        let reply = do_sell(&state, "mauremys_reevesii", 20261126, 1800, "free").expect("出售成功");
+
+        assert!(reply["price"].as_i64().unwrap() > 0);
+        assert_eq!(reply["snapshot"]["hasPet"], false);
+        assert!(state.view()["cash"].as_i64().unwrap() > before);
+    }
+
+    #[test]
+    fn adopting_costs_money_after_sale() {
+        let state = SimState::default();
+        state.economy.lock().unwrap().has_pet = false;
+        let before = state.view()["cash"].as_i64().unwrap();
+
+        let reply = do_adopt(&state, 1800).expect("引进成功");
+
+        let after = state.view()["cash"].as_i64().unwrap();
+        assert!(after < before);
+        assert_eq!(reply["snapshot"]["hasPet"], true);
+        assert_eq!(reply["spent"], adopt_cost(1800));
     }
 }

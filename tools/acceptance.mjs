@@ -62,6 +62,17 @@ await evaluate(`(() => {
 })()`);
 await new Promise((resolve) => setTimeout(resolve, 2500));
 
+// 可选：切到指定生态箱套件（水龟 / 雨林）
+const kit = process.argv[4] ?? '水龟';
+const kitSwitched = await evaluate(`(() => {
+  const button = [...document.querySelectorAll('.kit-switch button')].find((b) => b.textContent.includes(${JSON.stringify(kit)}));
+  if (!button) return false;
+  button.click();
+  return true;
+})()`);
+await new Promise((resolve) => setTimeout(resolve, 2500));
+console.log(`kit=${kit} switched=${kitSwitched}`);
+
 const samples = [];
 const startedAt = Date.now();
 const sampleCount = Math.floor(totalSeconds / stepSeconds);
@@ -102,6 +113,7 @@ const min = sorted[0] ?? 0;
 const report = {
   viewport: '1920x1080',
   quality: 'low',
+  kit,
   plannedSeconds: totalSeconds,
   elapsedSeconds: Math.round(elapsed),
   samples: samples.length,
@@ -118,5 +130,6 @@ const report = {
   series: samples,
 };
 
-writeFileSync(`${outDir}/acceptance-report.json`, JSON.stringify(report, null, 2));
+const suffix = kit === '水龟' ? '' : '-rainforest';
+writeFileSync(`${outDir}/acceptance-report${suffix}.json`, JSON.stringify(report, null, 2));
 console.log(JSON.stringify({ ...report, series: undefined }, null, 2));

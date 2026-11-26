@@ -1,0 +1,35 @@
+{
+  "code": "astrochelys_radiata",
+  "names": {
+    "zh": "辐射陆龟",
+    "en": "Radiated Tortoise",
+    "latin": "Astrochelys radiata"
+  },
+  "era": "historic",
+  "region": ["MG"],
+  "habitat": ["forest", "savanna"],
+  "adultSizeCm": [30, 40],
+  "lifespanYears": [60, 100],
+  "dietType": "herbivore",
+  "careDifficulty": 4,
+  "iucn": "CR",
+  "tradePolicy": "prohibited",
+  "isExtinct": false,
+  "baseValue": 5000,
+  "envProfile": {
+    "tempHot": [28, 33],
+    "tempCool": [22, 26],
+    "humidity": [50, 70],
+    "uvbIndex": [4, 6]
+  },
+  "morphBounds": {
+    "shellPattern": ["radial", "reticulated"],
+    "albinism": 0.003,
+    "extraScute": 0.04
+  },
+  "model": {
+    "rig": "terrestrial_v1",
+    "glb": "species/astrochelys_radiata/model.glb",
+    "scale": 1.2
+  }
+}

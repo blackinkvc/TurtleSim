@@ -1,0 +1,160 @@
+{
+  "viewport": "1920x1080",
+  "quality": "low",
+  "kit": "雨林",
+  "plannedSeconds": 60,
+  "elapsedSeconds": 60,
+  "samples": 20,
+  "qualityValues": [
+    "low"
+  ],
+  "fps": {
+    "min": 138,
+    "p5": 140,
+    "avg": 141.5,
+    "max": 144
+  },
+  "verdict": "pass-60",
+  "series": [
+    {
+      "at": 0,
+      "fps": 144,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 3,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 6,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 9,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 12,
+      "fps": 138,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 15,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 18,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 21,
+      "fps": 144,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 24,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 27,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 30,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 33,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 36,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 39,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 42,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 45,
+      "fps": 144,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 48,
+      "fps": 142,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 51,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 54,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    },
+    {
+      "at": 57,
+      "fps": 140,
+      "draws": 100,
+      "tris": 16486,
+      "quality": "low"
+    }
+  ]
+}

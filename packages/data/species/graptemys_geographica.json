@@ -1,0 +1,35 @@
+{
+  "code": "graptemys_geographica",
+  "names": {
+    "zh": "地图龟",
+    "en": "Northern Map Turtle",
+    "latin": "Graptemys geographica"
+  },
+  "era": "modern",
+  "region": ["US", "CA"],
+  "habitat": ["river", "lake"],
+  "adultSizeCm": [15, 25],
+  "lifespanYears": [20, 30],
+  "dietType": "omnivore",
+  "careDifficulty": 3,
+  "iucn": "LC",
+  "tradePolicy": "free",
+  "isExtinct": false,
+  "baseValue": 1400,
+  "envProfile": {
+    "tempHot": [27, 31],
+    "tempCool": [21, 25],
+    "humidity": [60, 80],
+    "uvbIndex": [2, 4]
+  },
+  "morphBounds": {
+    "shellPattern": ["concentric", "reticulated"],
+    "albinism": 0.008,
+    "extraScute": 0.05
+  },
+  "model": {
+    "rig": "aquatic_v1",
+    "glb": "species/graptemys_geographica/model.glb",
+    "scale": 1.0
+  }
+}

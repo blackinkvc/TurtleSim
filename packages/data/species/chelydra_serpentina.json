@@ -1,0 +1,35 @@
+{
+  "code": "chelydra_serpentina",
+  "names": {
+    "zh": "北美拟鳄龟",
+    "en": "Common Snapping Turtle",
+    "latin": "Chelydra serpentina"
+  },
+  "era": "modern",
+  "region": ["US", "CA", "MX"],
+  "habitat": ["pond", "lake", "marsh"],
+  "adultSizeCm": [20, 35],
+  "lifespanYears": [30, 45],
+  "dietType": "carnivore",
+  "careDifficulty": 2,
+  "iucn": "LC",
+  "tradePolicy": "free",
+  "isExtinct": false,
+  "baseValue": 1600,
+  "envProfile": {
+    "tempHot": [24, 28],
+    "tempCool": [18, 22],
+    "humidity": [65, 85],
+    "uvbIndex": [1, 3]
+  },
+  "morphBounds": {
+    "shellPattern": ["radial", "marbled"],
+    "albinism": 0.006,
+    "extraScute": 0.05
+  },
+  "model": {
+    "rig": "aquatic_v1",
+    "glb": "species/chelydra_serpentina/model.glb",
+    "scale": 1.2
+  }
+}

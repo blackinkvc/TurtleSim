@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SPECIES } from './data/species';
+import { formatCoins, type Appraisal, type EconomyView } from './lib/economy';
 import { type Quality } from './lib/quality';
 import { Codex } from './screens/Codex';
-import { TerrariumScene, type TurtleAction } from './scene/TerrariumScene';
+import { Market } from './screens/Market';
+import { TerrariumScene, type TerrariumKit, type TurtleAction } from './scene/TerrariumScene';
 import type { PerfStats } from './scene/PerfProbe';
 
 interface RootPreview {
@@ -27,12 +29,25 @@ interface PetView {
   ageMinutes: number;
   envOk: boolean;
   status: string;
+  hasPet?: boolean;
+  cash?: number;
+  reputation?: number;
+  day?: number;
 }
 
 interface FeedReply {
   accepted: boolean;
   message: string;
   snapshot: PetView;
+}
+
+interface EconomyReply {
+  spent?: number;
+  earned?: number;
+  message?: string;
+  receipt?: { spent: number; earned: number; message: string };
+  economy?: EconomyView;
+  snapshot?: PetView;
 }
 
 interface SaveInfo {
@@ -47,6 +62,7 @@ interface LoadReply {
   updatedAt?: number;
   path?: string;
   snapshot?: PetView;
+  economy?: EconomyView;
 }
 
 type FoodKey = 'leafy' | 'insect' | 'pellet';
@@ -57,6 +73,61 @@ const FOODS: { key: FoodKey; label: string }[] = [
   { key: 'pellet', label: '龟粮' },
 ];
 
+const DEMO_ECON: EconomyView = {
+  cash: 1200,
+  reputation: 50,
+  day: 0,
+  sales: 0,
+  hasPet: true,
+  stockTotal: 0,
+  stock: { leafy: 0, insect: 0, pellet: 0 },
+  freezer: { level: 1, capacity: 16, nextUpgradeCost: 300 },
+  pantry: [
+    { key: 'leaf_plate', label: '菜叶拼盘', count: 0 },
+    { key: 'insect_mix', label: '虫干拌粮', count: 0 },
+    { key: 'balanced', label: '均衡营养餐', count: 0 },
+  ],
+  market: [
+    { key: 'leafy', label: '菜叶', basePrice: 6, price: 6, owned: 0 },
+    { key: 'insect', label: '昆虫', basePrice: 12, price: 12, owned: 0 },
+    { key: 'pellet', label: '龟粮', basePrice: 9, price: 9, owned: 0 },
+  ],
+  recipes: [
+    {
+      key: 'leaf_plate',
+      label: '菜叶拼盘',
+      cost: 12,
+      count: 0,
+      ready: false,
+      inputs: { leafy: 2, insect: 0, pellet: 0 },
+    },
+    {
+      key: 'insect_mix',
+      label: '虫干拌粮',
+      cost: 21,
+      count: 0,
+      ready: false,
+      inputs: { leafy: 0, insect: 1, pellet: 1 },
+    },
+    {
+      key: 'balanced',
+      label: '均衡营养餐',
+      cost: 27,
+      count: 0,
+      ready: false,
+      inputs: { leafy: 1, insect: 1, pellet: 1 },
+    },
+  ],
+};
+
+const DEMO_APPRAISAL: Appraisal = {
+  price: 1380,
+  reputationGain: 1.2,
+  sellable: true,
+  reason: '浏览器预览：静态示意估价',
+  adoptCost: 270,
+};
+
 const FALLBACK_PET: PetView = {
   hunger: 70,
   health: 96,
@@ -66,6 +137,10 @@ const FALLBACK_PET: PetView = {
   ageMinutes: 0,
   envOk: true,
   status: '浏览器预览：静态示意值',
+  hasPet: true,
+  cash: 1200,
+  reputation: 50,
+  day: 0,
 };
 
 const PATTERN_LABELS: Record<string, string> = {
@@ -97,7 +172,8 @@ const EAT_MS = 2600;
 export default function App() {
   const tauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-  const [view, setView] = useState<'terrarium' | 'codex'>('terrarium');
+  const [view, setView] = useState<'terrarium' | 'market' | 'codex'>('terrarium');
+  const [kit, setKit] = useState<TerrariumKit>('aquatic');
   const [perf, setPerf] = useState<PerfStats>({ fps: 0, drawCalls: 0, triangles: 0 });
   const [quality, setQuality] = useState<Quality>('high');
   const [coreVersion, setCoreVersion] = useState(tauri ? '连接中…' : '浏览器预览');
@@ -107,6 +183,12 @@ export default function App() {
   const [error, setError] = useState('');
 
   const [pet, setPet] = useState<PetView>(FALLBACK_PET);
+  const [econ, setEcon] = useState<EconomyView | null>(() => (tauri ? null : DEMO_ECON));
+  const [appraisal, setAppraisal] = useState<Appraisal | null>(() =>
+    tauri ? null : DEMO_APPRAISAL,
+  );
+  const [busy, setBusy] = useState(false);
+  const [econNote, setEconNote] = useState('');
   const [food, setFood] = useState<FoodKey>('pellet');
   const [feedNote, setFeedNote] = useState('');
   const [eatUntil, setEatUntil] = useState(0);
@@ -137,6 +219,28 @@ export default function App() {
   }, [discovered]);
 
   const selectedSpecies = SPECIES.find((item) => item.code === species) ?? SPECIES[0];
+  const parsedSeed = Number(seed);
+  const safeSeed = Number.isSafeInteger(parsedSeed) && parsedSeed >= 0 ? parsedSeed : 0;
+
+  const refreshEconomy = useCallback(async () => {
+    if (!tauri) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const [economy, quote] = await Promise.all([
+        invoke<EconomyView>('sim_economy'),
+        invoke<Appraisal>('sim_appraise', {
+          species,
+          seed: safeSeed,
+          speciesValue: selectedSpecies.baseValue,
+          tradePolicy: selectedSpecies.tradePolicy,
+        }),
+      ]);
+      setEcon(economy);
+      setAppraisal(quote);
+    } catch {
+      // 内核未响应时保持上一份数据
+    }
+  }, [tauri, species, safeSeed, selectedSpecies]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -214,11 +318,33 @@ export default function App() {
         setPet(reply.snapshot);
         setFeedNote(reply.message);
         if (reply.accepted) recordSpecies(species);
-      } catch {
-        setFeedNote('投喂失败，内核未响应');
+        void refreshEconomy();
+      } catch (cause) {
+        setFeedNote(typeof cause === 'string' ? cause : '投喂失败，内核未响应');
       }
     },
-    [tauri, species, recordSpecies],
+    [tauri, species, recordSpecies, refreshEconomy],
+  );
+
+  const handleFeedPrepared = useCallback(
+    async (recipeKey: string) => {
+      setEatUntil(Date.now() + EAT_MS);
+      if (!tauri) {
+        setFeedNote('浏览器预览未连接内核，请在 Tauri 窗口内投喂');
+        return;
+      }
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const reply = await invoke<FeedReply>('sim_feed_prepared', { recipe: recipeKey });
+        setPet(reply.snapshot);
+        setFeedNote(reply.message);
+        recordSpecies(species);
+        void refreshEconomy();
+      } catch (cause) {
+        setFeedNote(typeof cause === 'string' ? cause : '投喂失败，内核未响应');
+      }
+    },
+    [tauri, species, recordSpecies, refreshEconomy],
   );
 
   const handleSave = useCallback(async () => {
@@ -233,7 +359,7 @@ export default function App() {
         exists: reply.saved,
         updatedAt: reply.updatedAt,
         path: reply.path,
-        schemaVersion: saveInfo?.schemaVersion ?? 1,
+        schemaVersion: saveInfo?.schemaVersion ?? 2,
       });
       setSaveNote(`已存档 · ${formatTime(reply.updatedAt)}`);
     } catch (cause) {
@@ -254,18 +380,20 @@ export default function App() {
         return;
       }
       setPet(reply.snapshot);
+      if (reply.economy) setEcon(reply.economy);
       setSaveInfo({
         exists: true,
         updatedAt: reply.updatedAt ?? null,
         path: reply.path ?? saveInfo?.path ?? '',
-        schemaVersion: saveInfo?.schemaVersion ?? 1,
+        schemaVersion: saveInfo?.schemaVersion ?? 2,
       });
       setSaveNote(`已读档 · ${formatTime(reply.updatedAt)}`);
       setFeedNote('读档完成，状态已恢复');
+      void refreshEconomy();
     } catch (cause) {
       setSaveNote(typeof cause === 'string' ? cause : '读档失败');
     }
-  }, [tauri, saveInfo]);
+  }, [tauri, saveInfo, refreshEconomy]);
 
   // 自动存档：每 60 秒静默写一次，避免意外退出丢进度。
   useEffect(() => {
@@ -285,6 +413,65 @@ export default function App() {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [tauri]);
+
+  // 进入经营页或龟状态变化时刷新行情与估价。
+  useEffect(() => {
+    if (view !== 'market') return;
+    void refreshEconomy();
+  }, [view, pet.ageMinutes, pet.growth, pet.health, refreshEconomy]);
+
+  const runEconomy = useCallback(
+    async (command: string, args: Record<string, unknown>) => {
+      if (!tauri) {
+        setEconNote('浏览器预览未连接内核，请在 Tauri 窗口内操作');
+        return;
+      }
+      setBusy(true);
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const reply = await invoke<EconomyReply>(command, args);
+        if (reply.snapshot) setPet(reply.snapshot);
+        setEconNote(reply.receipt?.message ?? reply.message ?? '完成');
+      } catch (cause) {
+        setEconNote(typeof cause === 'string' ? cause : '操作失败，内核未响应');
+      } finally {
+        setBusy(false);
+        void refreshEconomy();
+      }
+    },
+    [tauri, refreshEconomy],
+  );
+
+  const handleBuy = useCallback(
+    (key: string, qty: number) => void runEconomy('sim_buy', { ingredient: key, qty }),
+    [runEconomy],
+  );
+
+  const handleCraft = useCallback(
+    (key: string) => void runEconomy('sim_craft', { recipe: key }),
+    [runEconomy],
+  );
+
+  const handleUpgradeFreezer = useCallback(
+    () => void runEconomy('sim_upgrade_freezer', {}),
+    [runEconomy],
+  );
+
+  const handleSell = useCallback(
+    () =>
+      void runEconomy('sim_sell', {
+        species,
+        seed: safeSeed,
+        speciesValue: selectedSpecies.baseValue,
+        tradePolicy: selectedSpecies.tradePolicy,
+      }),
+    [runEconomy, species, safeSeed, selectedSpecies],
+  );
+
+  const handleAdopt = useCallback(
+    () => void runEconomy('sim_adopt', { speciesValue: selectedSpecies.baseValue }),
+    [runEconomy, selectedSpecies],
+  );
 
   async function handlePreview() {
     setError('');
@@ -321,7 +508,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true" />
           <div>
             <h1>TurtleSim · 龟纪</h1>
-            <p>P1 喂养闭环 · 真 3D 生态箱与确定性内核</p>
+            <p>P2 经济闭环 · 买料 / 加工 / 饲养 / 出售与雨林缸</p>
           </div>
         </div>
 
@@ -335,6 +522,13 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={view === 'market' ? 'tab active' : 'tab'}
+            onClick={() => setView('market')}
+          >
+            经营
+          </button>
+          <button
+            type="button"
             className={view === 'codex' ? 'tab active' : 'tab'}
             onClick={() => setView('codex')}
           >
@@ -343,6 +537,9 @@ export default function App() {
         </nav>
 
         <div className="topbar-meta">
+          <span className="chip chip-coin">金币 {formatCoins(pet.cash ?? 0)}</span>
+          <span className="chip">口碑 {(pet.reputation ?? 0).toFixed(1)}</span>
+          <span className="chip">第 {pet.day ?? 0} 天</span>
           <span className={`chip ${tauri ? 'chip-ok' : ''}`}>
             {tauri ? 'Tauri 已连接' : '浏览器预览'}
           </span>
@@ -358,7 +555,22 @@ export default function App() {
         </div>
       </header>
 
-      {view === 'codex' ? (
+      {view === 'market' ? (
+        <main className="layout codex-layout">
+          <Market
+            econ={econ}
+            appraisal={appraisal}
+            speciesName={selectedSpecies.names.zh}
+            busy={busy}
+            note={econNote}
+            onBuy={handleBuy}
+            onCraft={handleCraft}
+            onUpgrade={handleUpgradeFreezer}
+            onSell={handleSell}
+            onAdopt={handleAdopt}
+          />
+        </main>
+      ) : view === 'codex' ? (
         <main className="layout codex-layout">
           <Codex
             selected={species}
@@ -379,7 +591,26 @@ export default function App() {
               onFeed={() => void handleFeed()}
               species={species}
               action={action}
+              kit={kit}
+              petVisible={pet.hasPet !== false}
             />
+
+            <div className="kit-switch" aria-label="生态箱套件">
+              <button
+                type="button"
+                className={kit === 'aquatic' ? 'active' : ''}
+                onClick={() => setKit('aquatic')}
+              >
+                水龟缸
+              </button>
+              <button
+                type="button"
+                className={kit === 'rainforest' ? 'active' : ''}
+                onClick={() => setKit('rainforest')}
+              >
+                雨林缸
+              </button>
+            </div>
 
             <div className="perf-hud">
               <div>
@@ -397,7 +628,7 @@ export default function App() {
             </div>
 
             <div className="stage-tip">
-              点击龟即可投喂 · 当前动作：{ACTION_LABELS[action]} · 固定机位 + 环绕 + 特写
+              点击龟投喂库存食材 · 当前动作：{ACTION_LABELS[action]} · 固机位 + 环绕 + 特写
             </div>
           </section>
 
@@ -420,21 +651,55 @@ export default function App() {
                 {ACTION_LABELS[action]}
               </p>
 
-              <div className="food-row">
-                {FOODS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={food === item.key ? 'food active' : 'food'}
-                    onClick={() => {
-                      setFood(item.key);
-                      void handleFeed(item.key);
-                    }}
-                  >
-                    {item.label}
+              {pet.hasPet === false ? (
+                <div className="empty-tank">
+                  <p>生态箱空置，先出售或引进一只幼体才能继续投喂。</p>
+                  <button type="button" onClick={() => setView('market')}>
+                    去经营页
                   </button>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <>
+                  <div className="food-row">
+                    {FOODS.map((item) => {
+                      const owned = econ?.stock[item.key] ?? 0;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          className={food === item.key ? 'food active' : 'food'}
+                          onClick={() => {
+                            setFood(item.key);
+                            void handleFeed(item.key);
+                          }}
+                        >
+                          {item.label}
+                          <em>×{owned}</em>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {econ && econ.pantry.some((item) => item.count > 0) ? (
+                    <div className="prepared-row">
+                      {econ.pantry
+                        .filter((item) => item.count > 0)
+                        .map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            className="prepared"
+                            onClick={() => void handleFeedPrepared(item.key)}
+                          >
+                            喂{item.label} ×{item.count}
+                          </button>
+                        ))}
+                    </div>
+                  ) : (
+                    <p className="muted small">成品架为空，可在经营页加工营养更高的饲料。</p>
+                  )}
+                </>
+              )}
 
               {feedNote ? <p className="note">{feedNote}</p> : null}
 
@@ -448,7 +713,7 @@ export default function App() {
               </div>
 
               <p className="save-meta" title={saveInfo?.path ?? ''}>
-                上次存档：{formatTime(saveInfo?.updatedAt)} · schema v{saveInfo?.schemaVersion ?? 1} ·
+                上次存档：{formatTime(saveInfo?.updatedAt)} · schema v{saveInfo?.schemaVersion ?? 2} ·
                 自动存档 60s
               </p>
               {saveNote ? <p className="note">{saveNote}</p> : null}
@@ -506,14 +771,18 @@ export default function App() {
             </article>
 
             <article className="card">
-              <h2>P1 进度</h2>
+              <h2>P2 经济闭环</h2>
               <ul className="checklist">
-                <li className="done">内核 feed / tick / 快照</li>
-                <li className="done">Tauri 命令层 sim_feed / sim_tick</li>
-                <li className="done">SQLite 存档 / 读档 + 迁移</li>
-                <li className="done">物种图鉴首屏</li>
-                <li>3D 进食 / 巡游 / 晒背动画验收</li>
+                <li className="done">货币 / 口碑 / 每日行情</li>
+                <li className="done">买料 → 加工 → 投喂 → 出售</li>
+                <li className="done">冰柜容量与腐坏、升级</li>
+                <li className="done">10 物种图鉴与受保护物种禁售</li>
+                <li className="done">第 2 套生态箱：雨林缸</li>
               </ul>
+              <p className="save-meta">
+                当前第 {pet.day ?? 0} 天 · 金币 {formatCoins(pet.cash ?? 0)} · 口碑{' '}
+                {(pet.reputation ?? 0).toFixed(1)} · 冰柜 {econ?.freezer.level ?? 1} 级
+              </p>
             </article>
           </aside>
         </main>

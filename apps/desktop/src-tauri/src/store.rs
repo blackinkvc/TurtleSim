@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension};
-use sim_core::{Environment, Pet};
+use sim_core::{Economy, Environment, Pet};
 
 /// 迁移脚本列表：索引 i 对应从版本 i 升到 i+1。新增迁移只往后追加，不改旧脚本。
 const MIGRATIONS: &[&str] = &[
@@ -26,11 +26,29 @@ const MIGRATIONS: &[&str] = &[
         uvb         REAL    NOT NULL,
         updated_at  INTEGER NOT NULL
     );",
+    // v2: P2 经济状态（货币、口碑、冰柜、库存与成品）。
+    "CREATE TABLE economy (
+        id            INTEGER PRIMARY KEY CHECK (id = 1),
+        cash          INTEGER NOT NULL,
+        reputation    REAL    NOT NULL,
+        day           INTEGER NOT NULL,
+        sales         INTEGER NOT NULL,
+        leafy         INTEGER NOT NULL,
+        insect        INTEGER NOT NULL,
+        pellet        INTEGER NOT NULL,
+        leaf_plate    INTEGER NOT NULL,
+        insect_mix    INTEGER NOT NULL,
+        balanced      INTEGER NOT NULL,
+        freezer_level INTEGER NOT NULL,
+        has_pet       INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+    );",
 ];
 
 pub struct Saved {
     pub pet: Pet,
     pub env: Environment,
+    pub economy: Economy,
     pub updated_at: u64,
 }
 
@@ -81,15 +99,16 @@ impl Store {
         self.path.display().to_string()
     }
 
-    /// 写入唯一存档位，返回更新时间（Unix 秒）。
-    pub fn save(&self, pet: &Pet, env: &Environment) -> Result<u64, String> {
+    /// 写入唯一存档位（pet_state + economy 同事务），返回更新时间（Unix 秒）。
+    pub fn save(&self, pet: &Pet, env: &Environment, econ: &Economy) -> Result<u64, String> {
         let updated_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|err| err.to_string())?
             .as_secs();
 
-        let conn = self.conn.lock().expect("store 锁 poisoned");
-        conn.execute(
+        let mut conn = self.conn.lock().expect("store 锁 poisoned");
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute(
             "INSERT INTO pet_state
                 (id, hunger, health, growth, stress, weight_g, age_minutes,
                  hot_c, cool_c, humidity, uvb, updated_at)
@@ -122,6 +141,44 @@ impl Store {
         )
         .map_err(db_err)?;
 
+        tx.execute(
+            "INSERT INTO economy
+                (id, cash, reputation, day, sales, leafy, insect, pellet,
+                 leaf_plate, insect_mix, balanced, freezer_level, has_pet, updated_at)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+             ON CONFLICT(id) DO UPDATE SET
+                cash = excluded.cash,
+                reputation = excluded.reputation,
+                day = excluded.day,
+                sales = excluded.sales,
+                leafy = excluded.leafy,
+                insect = excluded.insect,
+                pellet = excluded.pellet,
+                leaf_plate = excluded.leaf_plate,
+                insect_mix = excluded.insect_mix,
+                balanced = excluded.balanced,
+                freezer_level = excluded.freezer_level,
+                has_pet = excluded.has_pet,
+                updated_at = excluded.updated_at",
+            rusqlite::params![
+                econ.cash,
+                econ.reputation,
+                econ.day as i64,
+                econ.sales as i64,
+                econ.stock.leafy as i64,
+                econ.stock.insect as i64,
+                econ.stock.pellet as i64,
+                econ.prepared[0] as i64,
+                econ.prepared[1] as i64,
+                econ.prepared[2] as i64,
+                econ.freezer_level as i64,
+                i64::from(econ.has_pet),
+                updated_at as i64,
+            ],
+        )
+        .map_err(db_err)?;
+
+        tx.commit().map_err(db_err)?;
         Ok(updated_at)
     }
 
@@ -149,6 +206,7 @@ impl Store {
                             humidity: row.get(8)?,
                             uvb: row.get(9)?,
                         },
+                        economy: Economy::default(),
                         updated_at: row.get::<_, i64>(10)? as u64,
                     })
                 },
@@ -156,7 +214,42 @@ impl Store {
             .optional()
             .map_err(db_err)?;
 
-        Ok(saved)
+        let Some(mut saved) = saved else {
+            return Ok(None);
+        };
+
+        saved.economy = conn
+            .query_row(
+                "SELECT cash, reputation, day, sales, leafy, insect, pellet,
+                        leaf_plate, insect_mix, balanced, freezer_level, has_pet
+                 FROM economy WHERE id = 1",
+                [],
+                |row| {
+                    Ok(Economy {
+                        cash: row.get(0)?,
+                        reputation: row.get(1)?,
+                        day: row.get::<_, i64>(2)? as u32,
+                        sales: row.get::<_, i64>(3)? as u32,
+                        stock: sim_core::Stock::new(
+                            row.get::<_, i64>(4)? as u32,
+                            row.get::<_, i64>(5)? as u32,
+                            row.get::<_, i64>(6)? as u32,
+                        ),
+                        prepared: [
+                            row.get::<_, i64>(7)? as u32,
+                            row.get::<_, i64>(8)? as u32,
+                            row.get::<_, i64>(9)? as u32,
+                        ],
+                        freezer_level: row.get::<_, i64>(10)? as u8,
+                        has_pet: row.get::<_, i64>(11)? != 0,
+                    })
+                },
+            )
+            .optional()
+            .map_err(db_err)?
+            .unwrap_or_default();
+
+        Ok(Some(saved))
     }
 }
 
@@ -192,13 +285,26 @@ mod tests {
             ..Pet::default()
         };
         let env = Environment::default();
+        let econ = Economy {
+            cash: 777,
+            reputation: 63.5,
+            freezer_level: 2,
+            stock: sim_core::Stock::new(3, 0, 0),
+            prepared: [0, 0, 2],
+            ..Economy::default()
+        };
 
-        store.save(&pet, &env).expect("写入存档");
+        store.save(&pet, &env, &econ).expect("写入存档");
         let loaded = store.load().expect("读取存档").expect("应有存档");
 
         assert!((loaded.pet.hunger - 55.5).abs() < f32::EPSILON);
         assert!((loaded.pet.weight_g - 202.4).abs() < f32::EPSILON);
         assert_eq!(loaded.pet.age_minutes, 321);
+        assert_eq!(loaded.economy.cash, 777);
+        assert!((loaded.economy.reputation - 63.5).abs() < f32::EPSILON);
+        assert_eq!(loaded.economy.stock.leafy, 3);
+        assert_eq!(loaded.economy.prepared[2], 2);
+        assert_eq!(loaded.economy.freezer_level, 2);
         assert!(loaded.updated_at > 0);
 
         let _ = std::fs::remove_file(&path);
@@ -214,6 +320,40 @@ mod tests {
         drop(store);
         let reopened = Store::open(&path).expect("再次打开数据库");
         assert_eq!(reopened.schema_version(), MIGRATIONS.len() as i64);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// 老存档（只有 v1 的 pet_state）升级到 v2 后，龟的数据保留、经济取默认值。
+    #[test]
+    fn v1_database_upgrades_to_v2() {
+        let path = temp_path("upgrade");
+        {
+            let conn = Connection::open(&path).expect("建库");
+            conn.execute_batch(MIGRATIONS[0]).expect("执行 v1");
+            conn.pragma_update(None, "user_version", 1).expect("写版本");
+            conn.execute(
+                "INSERT INTO pet_state
+                    (id, hunger, health, growth, stress, weight_g, age_minutes,
+                     hot_c, cool_c, humidity, uvb, updated_at)
+                 VALUES (1, 44.0, 88.0, 20.0, 5.0, 210.0, 900, 30.0, 24.0, 70.0, 3.0, 1)",
+                [],
+            )
+            .expect("写入 v1 存档");
+        }
+
+        let store = Store::open(&path).expect("升级打开");
+        assert_eq!(store.schema_version(), 2);
+
+        let loaded = store.load().expect("读取").expect("应有存档");
+        assert_eq!(loaded.pet.age_minutes, 900);
+        assert_eq!(loaded.economy.cash, sim_core::economy::START_CASH);
+        assert!(loaded.economy.has_pet);
+
+        // 升级后可以正常写入经济数据
+        store
+            .save(&loaded.pet, &loaded.env, &loaded.economy)
+            .expect("写入");
 
         let _ = std::fs::remove_file(&path);
     }

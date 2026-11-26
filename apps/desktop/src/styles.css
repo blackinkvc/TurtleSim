@@ -783,3 +783,339 @@ button.ghost:hover {
     padding-right: 0;
   }
 }
+
+/* ===== P2 经济闭环 ===== */
+
+.chip-coin {
+  color: #6a4a18;
+  border-color: #e6cf9a;
+  background: #fbf0d8;
+  font-variant-numeric: tabular-nums;
+}
+
+.kit-switch {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(12, 16, 11, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.kit-switch button {
+  width: auto;
+  padding: 5px 12px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: transparent;
+  color: #b9b3a3;
+  border: none;
+}
+
+.kit-switch button:hover {
+  color: #f0ecdf;
+}
+
+.kit-switch button.active {
+  background: #e8e2d2;
+  color: #2f3d2a;
+  font-weight: 600;
+}
+
+button.food em {
+  font-style: normal;
+  margin-left: 4px;
+  font-size: 10px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.prepared-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+button.prepared {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #35563e;
+  border: 1px solid #c6d9c3;
+}
+
+button.prepared:hover {
+  background: #d5e5d1;
+}
+
+.empty-tank {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6f0e2;
+  border: 1px dashed var(--line);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.empty-tank button {
+  margin-top: 8px;
+  width: auto;
+  padding: 7px 14px;
+  font-size: 12px;
+}
+
+.market {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.market-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.market-head h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.market-head .muted {
+  max-width: 660px;
+  margin-bottom: 0;
+}
+
+.market-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.market-grid h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.sub-head {
+  margin-top: 16px;
+}
+
+.market-list,
+.recipe-list,
+.pantry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.market-list li,
+.recipe-list li {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fbf7ee;
+}
+
+.market-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.market-line + .market-line {
+  margin-top: 6px;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6a4a18;
+  font-variant-numeric: tabular-nums;
+}
+
+.price em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.buy-group {
+  display: flex;
+  gap: 6px;
+}
+
+.buy-group button,
+.recipe-list button {
+  width: auto;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.pantry-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #f4efe4;
+  border: 1px solid var(--line);
+}
+
+.sell-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.sell-box div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f4efe4;
+  border: 1px solid var(--line);
+}
+
+.sell-box span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sell-box strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.sell-btn {
+  width: 100%;
+  margin-top: 10px;
+  background: var(--accent);
+  color: #f6f3ea;
+  border: none;
+}
+
+button.sell-btn:hover {
+  background: #34583f;
+}
+
+button.sell-btn:disabled {
+  background: #cfc6b4;
+  color: #f3efe5;
+  cursor: not-allowed;
+}
+
+.small {
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.warn {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--danger);
+}
+
+/* 图鉴新增物种甲壳 */
+.shell-cuora_trifasciata {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #4a2f22 0 9px,
+    #3b241a 9px 13px,
+    #2d1b13 13px 24px
+  );
+  border: 5px solid #e0bb55;
+}
+
+.shell-chelydra_serpentina {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #5a4c37 0 9px,
+    #4a3e2c 9px 13px,
+    #3a3022 13px 24px
+  );
+}
+
+.shell-graptemys_geographica {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #5d7140 0 9px,
+    #4c5e35 9px 13px,
+    #3c4b2a 13px 24px
+  );
+}
+
+.shell-sternotherus_odoratus {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #4b3f2d 0 9px,
+    #3d3324 9px 13px,
+    #2f281c 13px 24px
+  );
+}
+
+.shell-testudo_hermanni {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #8a7a3c 0 9px,
+    #746630 9px 13px,
+    #5e5327 13px 24px
+  );
+}
+
+.shell-centrochelys_sulcata {
+  background: repeating-radial-gradient(
+    ellipse at 50% 44%,
+    #bf9a5c 0 9px,
+    #a9864c 9px 13px,
+    #917341 13px 24px
+  );
+}
+
+.shell-astrochelys_radiata {
+  background:
+    repeating-conic-gradient(from 0deg at 50% 50%, #f2c94c 0 3deg, transparent 3deg 22deg),
+    repeating-radial-gradient(
+      ellipse at 50% 44%,
+      #3f3a2a 0 9px,
+      #353020 9px 13px,
+      #2b2719 13px 24px
+    );
+}

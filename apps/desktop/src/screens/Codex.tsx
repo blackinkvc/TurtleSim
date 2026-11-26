@@ -22,6 +22,8 @@ const HABITAT_LABELS: Record<string, string> = {
   paddy: '稻田',
   river: '河流',
   forest: '林地',
+  savanna: '草原',
+  desert: '荒漠',
 };
 
 const DIET_LABELS: Record<string, string> = {
@@ -34,6 +36,7 @@ const TRADE_LABELS: Record<string, string> = {
   restricted: '限制交易',
   free: '可合法交易',
   banned: '禁止交易',
+  prohibited: '禁止交易',
 };
 
 const ERA_LABELS: Record<string, string> = {
@@ -130,6 +133,10 @@ function CodexCard({
           <dt>交易</dt>
           <dd>{TRADE_LABELS[species.tradePolicy] ?? species.tradePolicy}</dd>
         </div>
+        <div>
+          <dt>基准价值</dt>
+          <dd>{species.baseValue.toLocaleString('zh-CN')} 币</dd>
+        </div>
       </dl>
 
       <div className="codex-tags">
@@ -155,7 +162,7 @@ function CodexCard({
           ))}
         </div>
         <button type="button" onClick={onSelect}>
-          {active ? '当前饲养' : '切换饲养'}
+          {active ? '当前饲养' : '查看生态箱'}
         </button>
       </div>
     </article>

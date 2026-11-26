@@ -15,7 +15,7 @@
   "iucn": "EN",
   "tradePolicy": "restricted",
   "isExtinct": false,
-  "baseValue": 480,
+  "baseValue": 3200,
   "envProfile": {
     "tempHot": [26, 30],
     "tempCool": [20, 24],

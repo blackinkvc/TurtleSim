@@ -15,7 +15,7 @@
   "iucn": "LC",
   "tradePolicy": "free",
   "isExtinct": false,
-  "baseValue": 40,
+  "baseValue": 1200,
   "envProfile": {
     "tempHot": [28, 32],
     "tempCool": [22, 26],

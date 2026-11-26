@@ -1,0 +1,35 @@
+{
+  "code": "testudo_hermanni",
+  "names": {
+    "zh": "赫曼陆龟",
+    "en": "Hermann's Tortoise",
+    "latin": "Testudo hermanni"
+  },
+  "era": "historic",
+  "region": ["IT", "ES", "GR"],
+  "habitat": ["forest", "savanna"],
+  "adultSizeCm": [18, 25],
+  "lifespanYears": [50, 80],
+  "dietType": "herbivore",
+  "careDifficulty": 3,
+  "iucn": "EN",
+  "tradePolicy": "restricted",
+  "isExtinct": false,
+  "baseValue": 2600,
+  "envProfile": {
+    "tempHot": [28, 32],
+    "tempCool": [20, 24],
+    "humidity": [40, 60],
+    "uvbIndex": [3, 5]
+  },
+  "morphBounds": {
+    "shellPattern": ["concentric", "radial"],
+    "albinism": 0.005,
+    "extraScute": 0.06
+  },
+  "model": {
+    "rig": "terrestrial_v1",
+    "glb": "species/testudo_hermanni/model.glb",
+    "scale": 1.05
+  }
+}

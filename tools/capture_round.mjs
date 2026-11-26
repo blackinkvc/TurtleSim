@@ -51,11 +51,22 @@ async function shot(name) {
   console.log(`${dir}/${name}.png`);
 }
 
-async function openCodex() {
+async function openTab(label) {
   await evaluate(
-    `[...document.querySelectorAll('button.tab')].find((b) => b.textContent.includes('图鉴')).click()`,
+    `[...document.querySelectorAll('button.tab')].find((b) => b.textContent.includes('${label}')).click()`,
   );
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+}
+
+async function setKit(label) {
+  await evaluate(
+    `[...document.querySelectorAll('.kit-switch button')].find((b) => b.textContent.includes('${label}')).click()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 2600));
+}
+
+async function openCodex() {
+  await openTab('图鉴');
 }
 
 async function pickSpecies(index) {
@@ -75,6 +86,15 @@ await send('Page.navigate', { url: 'http://localhost:5173/' });
 await new Promise((resolve) => setTimeout(resolve, 6000));
 
 await shot('terrarium-mauremys');
+await setKit('雨林');
+await shot('terrarium-rainforest');
+await setKit('水龟');
+await openTab('经营');
+await shot('market');
+const marketNote = await evaluate(
+  `document.querySelector('.market .note')?.textContent ?? document.querySelector('.market h2')?.textContent ?? ''`,
+);
+console.log('market:', marketNote);
 await openCodex();
 await shot('codex');
 

@@ -5,11 +5,16 @@
 //! - 一切随机性都必须来自外部传入的种子；
 //! - 同种子、同输入必须得到同结果（跨平台、跨进程）。
 
+pub mod economy;
 pub mod genome;
 pub mod pet;
 pub mod rng;
 pub mod root_code;
 
+pub use economy::{
+    adopt_cost, appraise, recipe_cost, Appraisal, DayReport, Economy, Ingredient, Receipt, Recipe,
+    Stock, RECIPES,
+};
 pub use genome::{derive as derive_genome, Genome, ShellPattern};
 pub use pet::{environment_ok, feed, tick, Environment, FeedResult, FoodKind, Pet, Snapshot};
 pub use root_code::{RootCode, RootCodeError};

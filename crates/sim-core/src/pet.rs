@@ -52,6 +52,12 @@ pub enum FoodKind {
     Leafy,
     Insect,
     Pellet,
+    /// P2 加工成品：菜叶拼盘。
+    LeafPlate,
+    /// P2 加工成品：虫干拌粮。
+    InsectMix,
+    /// P2 加工成品：均衡营养餐。
+    Balanced,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -66,6 +72,9 @@ impl FoodKind {
         match value {
             "leafy" => Self::Leafy,
             "insect" => Self::Insect,
+            "leaf_plate" => Self::LeafPlate,
+            "insect_mix" => Self::InsectMix,
+            "balanced" => Self::Balanced,
             _ => Self::Pellet,
         }
     }
@@ -75,6 +84,9 @@ impl FoodKind {
             Self::Leafy => "菜叶",
             Self::Insect => "昆虫",
             Self::Pellet => "龟粮",
+            Self::LeafPlate => "菜叶拼盘",
+            Self::InsectMix => "虫干拌粮",
+            Self::Balanced => "均衡营养餐",
         }
     }
 
@@ -94,6 +106,21 @@ impl FoodKind {
                 calories: 30.0,
                 growth: 0.16,
                 weight_gain: 1.2,
+            },
+            Self::LeafPlate => Nutrition {
+                calories: 58.0,
+                growth: 0.34,
+                weight_gain: 2.2,
+            },
+            Self::InsectMix => Nutrition {
+                calories: 76.0,
+                growth: 0.52,
+                weight_gain: 3.4,
+            },
+            Self::Balanced => Nutrition {
+                calories: 100.0,
+                growth: 0.66,
+                weight_gain: 4.2,
             },
         }
     }

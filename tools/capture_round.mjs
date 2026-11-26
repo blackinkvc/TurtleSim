@@ -1,0 +1,99 @@
+// 每轮截图留档：生态箱（三物种）与图鉴首屏，按时间戳落盘到 docs/media/rounds/。
+// 用法：node tools/capture_round.mjs <轮次标签>
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const label = process.argv[2] ?? 'round';
+const stamp = new Date()
+  .toLocaleString('sv-SE', { hour12: false })
+  .replace(' ', '-')
+  .replace(/:/g, '');
+const dir = `docs/media/rounds/${stamp}-${label}`;
+mkdirSync(dir, { recursive: true });
+
+const tabs = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const page = tabs.find((tab) => tab.type === 'page' && tab.url.includes('5173'));
+if (!page) throw new Error('未找到 5173 页面，请确认 Chrome 带 --remote-debugging-port=9222 启动');
+
+const socket = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+let messageId = 0;
+
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = (messageId += 1);
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+socket.addEventListener('message', (event) => {
+  const message = JSON.parse(event.data);
+  const entry = pending.get(message.id);
+  if (!entry) return;
+  pending.delete(message.id);
+  if (message.error) entry.reject(new Error(message.error.message));
+  else entry.resolve(message.result);
+});
+
+await new Promise((resolve, reject) => {
+  socket.addEventListener('open', resolve, { once: true });
+  socket.addEventListener('error', reject, { once: true });
+});
+
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, returnByValue: true });
+  return result.result.value;
+}
+
+async function shot(name) {
+  const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+  writeFileSync(`${dir}/${name}.png`, Buffer.from(data, 'base64'));
+  console.log(`${dir}/${name}.png`);
+}
+
+async function openCodex() {
+  await evaluate(
+    `[...document.querySelectorAll('button.tab')].find((b) => b.textContent.includes('图鉴')).click()`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+}
+
+async function pickSpecies(index) {
+  await openCodex();
+  await evaluate(`document.querySelectorAll('.codex-foot button')[${index}].click()`);
+  await new Promise((resolve) => setTimeout(resolve, 3200));
+}
+
+await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', {
+  width: 1280,
+  height: 800,
+  deviceScaleFactor: 1,
+  mobile: false,
+});
+await send('Page.navigate', { url: 'http://localhost:5173/' });
+await new Promise((resolve) => setTimeout(resolve, 6000));
+
+await shot('terrarium-mauremys');
+await openCodex();
+await shot('codex');
+
+await pickSpecies(1);
+await shot('terrarium-cuora');
+await pickSpecies(2);
+await shot('terrarium-trachemys');
+await pickSpecies(0);
+await shot('terrarium-mauremys-final');
+
+const perf = await evaluate(`(() => {
+  const strong = document.querySelectorAll('.perf-hud strong');
+  return JSON.stringify({
+    fps: Number(strong[0]?.textContent ?? 0),
+    draws: Number(strong[1]?.textContent ?? 0),
+    tris: Number((strong[2]?.textContent ?? '0').replace(/,/g, '')),
+    quality: document.querySelector('.quality select')?.value ?? '?'
+  });
+})()`);
+console.log('perf:', perf);
+console.log(`round saved -> ${dir}`);
+socket.close();

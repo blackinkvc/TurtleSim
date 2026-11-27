@@ -3108,6 +3108,49 @@ button.device em {
   width: auto;
 }
 
+/* ===== 生态箱造型风格选择 ===== */
+
+.model-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.model-style {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fbf7ec;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.model-style span {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.model-style strong {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.model-style:hover {
+  border-color: #b9cdb5;
+}
+
+.model-style.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px rgba(63, 107, 79, 0.1);
+}
+
 /* ===== 建模选型实验室（#model-lab） ===== */
 
 body.lab-mode {

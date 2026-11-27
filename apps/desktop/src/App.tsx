@@ -17,6 +17,7 @@ import {
   type TerrariumKit,
   type TurtleAction,
 } from './scene/TerrariumScene';
+import { DEFAULT_MODEL_STYLE, MODEL_STYLES } from './scene/modelStyles';
 import type { PerfStats } from './scene/PerfProbe';
 
 interface RootPreview {
@@ -338,7 +339,21 @@ export default function App() {
   const [quality, setQuality] = useState<Quality>('high');
   const [coreVersion, setCoreVersion] = useState(tauri ? '连接中…' : '浏览器预览');
   const [species, setSpecies] = useState(SPECIES[0].code);
+  const [modelStyle, setModelStyle] = useState(() => {
+    try {
+      return localStorage.getItem('turtlesim:model-style') ?? DEFAULT_MODEL_STYLE;
+    } catch {
+      return DEFAULT_MODEL_STYLE;
+    }
+  });
   const [seed, setSeed] = useState('20261126');
+  useEffect(() => {
+    try {
+      localStorage.setItem('turtlesim:model-style', modelStyle);
+    } catch {
+      // 存储不可用时只影响下次启动的默认值
+    }
+  }, [modelStyle]);
   const [preview, setPreview] = useState<RootPreview | null>(null);
   const [error, setError] = useState('');
 
@@ -1092,6 +1107,7 @@ export default function App() {
               decor={pet.decor ?? []}
               growth={pet.growth}
               health={pet.health}
+              modelStyle={modelStyle}
             />
 
             <div className="kit-switch" aria-label="生态箱套件">
@@ -1247,6 +1263,28 @@ export default function App() {
                 自动存档 60s
               </p>
               {saveNote ? <p className="note">{saveNote}</p> : null}
+            </article>
+
+            <article className="card model-style-card">
+              <h2>造型风格</h2>
+              <p className="muted small">10 套建模全部可选，随时切换，不影响成长、健康与存档。</p>
+              <div className="model-style-grid">
+                {MODEL_STYLES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.note}
+                    className={`model-style ${modelStyle === item.id ? 'active' : ''}`}
+                    onClick={() => setModelStyle(item.id)}
+                  >
+                    <span>{item.no}</span>
+                    <strong>{item.name}</strong>
+                  </button>
+                ))}
+              </div>
+              <p className="muted small">
+                当前：{MODEL_STYLES.find((item) => item.id === modelStyle)?.note}
+              </p>
             </article>
 
             <article className="card keeper-card">

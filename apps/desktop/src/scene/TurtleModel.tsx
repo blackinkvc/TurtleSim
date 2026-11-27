@@ -12,6 +12,7 @@ import {
   type Palette,
   type SpeciesLook,
 } from './speciesAppearance';
+import { DEFAULT_MODEL_STYLE, modelStyleOf } from './modelStyles';
 import type { GenomeLook, TerrariumKit, TurtleAction } from './TerrariumScene';
 
 export interface TurtleProps {
@@ -32,6 +33,8 @@ export interface TurtleProps {
   staticMode?: boolean;
   position?: [number, number, number];
   rotationY?: number;
+  /** 玩家选择的建模风格 id（01–10） */
+  modelStyle?: string;
 }
 
 const shellTextures = new Map<string, THREE.CanvasTexture>();
@@ -404,6 +407,11 @@ function makeShellTexture(
 ): THREE.CanvasTexture | null {
   const cacheKey = [
     look.code,
+    look.palette.base,
+    look.palette.plateA,
+    look.palette.plateB,
+    look.palette.seam,
+    look.palette.accent,
     stageKey,
     Math.round(fade * 100),
     Math.round(dull * 100),
@@ -476,6 +484,7 @@ export function Turtle({
   staticMode = false,
   position = [0.55, 0.52, 0.18],
   rotationY,
+  modelStyle = DEFAULT_MODEL_STYLE,
 }: TurtleProps) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -494,6 +503,16 @@ export function Turtle({
 
   const info = useMemo(() => findSpecies(species), [species]);
   const look = useMemo(() => lookOf(species, info.model.rig), [species, info]);
+  const modelStyleCfg = useMemo(() => modelStyleOf(modelStyle), [modelStyle]);
+  const activeLook = useMemo(
+    () => ({
+      ...look,
+      palette: { ...look.palette, ...(modelStyleCfg.palette ?? {}) },
+      headSize: look.headSize * modelStyleCfg.headScale,
+      limbScale: look.limbScale * modelStyleCfg.legScale,
+    }),
+    [look, modelStyleCfg],
+  );
   const stage = stageOverride ?? stageForGrowth(growth);
   const stageProfile = STAGE_PROFILES[stage];
   const carapaceCm = sizeCm ?? carapaceLengthCm(info.adultSizeCm, growth);
@@ -507,14 +526,14 @@ export function Turtle({
   );
 
   const shellMap = useMemo(
-    () => makeShellTexture(look, genome, stageProfile.fade, dull, stage),
-    [look, genome, stageProfile.fade, dull, stage],
+    () => makeShellTexture(activeLook, genome, stageProfile.fade, dull, stage),
+    [activeLook, genome, stageProfile.fade, dull, stage],
   );
   const shellBump = useMemo(makeShellBump, []);
   const skinBump = useMemo(makeSkinBump, []);
 
   const colors = useMemo(() => {
-    const palette = stagePalette(look, genome, stageProfile.fade, dull);
+    const palette = stagePalette(activeLook, genome, stageProfile.fade, dull);
     const albino = genome?.albino ?? false;
     return {
       ...palette,
@@ -525,13 +544,13 @@ export function Turtle({
       ear: palette.ear,
       marking: palette.marking,
     };
-  }, [look, genome, stageProfile.fade, dull]);
+  }, [activeLook, genome, stageProfile.fade, dull]);
 
   const shellW = look.shellWidth * stageProfile.shellScale;
   const shellH = look.shellHeight * stageProfile.shellScale;
   const shellL = look.shellLength * stageProfile.shellScale;
-  const headScale = look.headSize * stageProfile.headScale;
-  const eyeScale = stageProfile.eyeScale;
+  const headScale = activeLook.headSize * stageProfile.headScale;
+  const eyeScale = stageProfile.eyeScale * modelStyleCfg.eyeScale;
   const neckZ = -(shellL * 0.72 + look.neckLength * 0.2);
   const headZ = -(shellL * 0.9 + look.neckLength * 0.55);
   const headY = shellH * 0.2 + 0.02;
@@ -554,6 +573,27 @@ export function Turtle({
     const box = new THREE.Box3().setFromObject(node);
     node.position.y -= box.min.y;
   }, [staticMode, worldScale, species, stage]);
+
+  // 建模风格统一作用到所有材质：金属度、粗糙度、硬边着色。
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    node.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      list.forEach((item) => {
+        const mat = item as THREE.MeshStandardMaterial & { clearcoat?: number };
+        mat.metalness = modelStyleCfg.metalness;
+        if (modelStyleCfg.roughness > 0) mat.roughness = modelStyleCfg.roughness;
+        mat.flatShading = modelStyleCfg.flat;
+        if (typeof mat.clearcoat === 'number') {
+          mat.clearcoat = modelStyleCfg.metalness > 0.2 ? 0.08 : modelStyleCfg.flat ? 0.2 : 0.5;
+        }
+        mat.needsUpdate = true;
+      });
+    });
+  }, [modelStyleCfg, species, stage, worldScale]);
 
   const yOnDome = (x: number, z: number) =>
     shellH * Math.sqrt(Math.max(0, 1 - (x / shellW) ** 2 - (z / shellL) ** 2)) * 0.97 + 0.012;
@@ -734,23 +774,87 @@ export function Turtle({
           </mesh>
         ) : null}
 
-        {/* 背甲 */}
-        <mesh position={[0, 0, 0]} scale={[shellW, shellH, shellL]} castShadow>
-          <sphereGeometry args={[1, 44, 30]} />
-          <meshPhysicalMaterial
-            map={shellMap ?? undefined}
-            bumpMap={shellBump ?? undefined}
-            bumpScale={look.texture === 'scutes' ? 0.048 : 0.026}
-            color={shellMap ? '#ffffff' : colors.plateA}
-            roughness={0.42 + stageProfile.rough}
-            clearcoat={look.texture === 'fossil' ? 0.18 : 0.62}
-            clearcoatRoughness={0.24}
-            metalness={0}
-          />
-        </mesh>
+        {/* 背甲：体素风用阶梯盒子，折纸风用二十面体，其余用椭球 */}
+        {modelStyleCfg.shell === 'voxel' ? (
+          <group>
+            {[
+              { y: -0.45, s: 0.94 },
+              { y: 0.05, s: 1 },
+              { y: 0.55, s: 0.74 },
+              { y: 0.95, s: 0.42 },
+            ].map((layer) => (
+              <mesh
+                key={`voxel-${layer.y}`}
+                position={[0, layer.y * shellH, 0]}
+                scale={[shellW * 2 * layer.s, shellH * 0.62, shellL * 2 * layer.s]}
+                castShadow
+              >
+                <boxGeometry args={[1, 1, 1]} />
+                <meshStandardMaterial color={layer.s === 1 ? colors.plateB : colors.plateA} />
+              </mesh>
+            ))}
+          </group>
+        ) : (
+          <mesh position={[0, 0, 0]} scale={[shellW, shellH, shellL]} castShadow>
+            {modelStyleCfg.shell === 'faceted' ? (
+              <icosahedronGeometry args={[1, 1]} />
+            ) : (
+              <sphereGeometry args={[1, 44, 30]} />
+            )}
+            <meshPhysicalMaterial
+              map={shellMap ?? undefined}
+              bumpMap={shellBump ?? undefined}
+              bumpScale={look.texture === 'scutes' ? 0.048 : 0.026}
+              color={shellMap ? '#ffffff' : colors.plateA}
+              roughness={0.42 + stageProfile.rough}
+              clearcoat={look.texture === 'fossil' ? 0.18 : 0.62}
+              clearcoatRoughness={0.24}
+              metalness={0}
+            />
+          </mesh>
+        )}
+
+        {modelStyleCfg.shell === 'faceted' ? (
+          <mesh scale={[shellW * 1.003, shellH * 1.003, shellL * 1.003]}>
+            <icosahedronGeometry args={[1, 1]} />
+            <meshBasicMaterial color={colors.rim} wireframe transparent opacity={0.32} />
+          </mesh>
+        ) : null}
+
+        {modelStyleCfg.shell === 'mech' ? (
+          <group>
+            <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1, shellL / shellW, 1]}>
+              <torusGeometry args={[shellW * 0.995, 0.014, 8, 48]} />
+              <meshStandardMaterial
+                color={colors.accent}
+                emissive={colors.accent}
+                emissiveIntensity={2.2}
+                metalness={0.5}
+                roughness={0.3}
+              />
+            </mesh>
+            {[-0.55, 0, 0.55].map((zr) => (
+              <mesh key={`panel-${zr}`} position={[0, shellH * 0.96, zr * shellL]}>
+                <boxGeometry args={[shellW * 1.1, 0.012, 0.018]} />
+                <meshStandardMaterial
+                  color={colors.accent}
+                  emissive={colors.accent}
+                  emissiveIntensity={2.4}
+                />
+              </mesh>
+            ))}
+          </group>
+        ) : null}
+
+        {modelStyleCfg.outline ? (
+          <mesh scale={[shellW * 1.055, shellH * 1.06, shellL * 1.05]}>
+            <sphereGeometry args={[1, 24, 16]} />
+            <meshBasicMaterial color="#2c241b" side={THREE.BackSide} />
+          </mesh>
+        ) : null}
 
         {/* 甲缘：革质甲与肋纹近亲没有明显缘盾 */}
-        {look.texture === 'scutes' || look.texture === 'fossil' ? (
+        {modelStyleCfg.shell === 'species' && (look.texture === 'scutes' || look.texture === 'fossil') ? (
           <mesh
             position={[0, -shellH * 0.05, 0]}
             rotation={[Math.PI / 2, 0, 0]}
@@ -762,7 +866,7 @@ export function Turtle({
         ) : null}
 
         {/* 椎甲与纵棱 */}
-        {look.texture === 'scutes' && look.keel > 0
+        {modelStyleCfg.shell === 'species' && look.texture === 'scutes' && look.keel > 0
           ? vertebral.map((plate) => (
               <mesh
                 key={`v-${plate.index}`}
@@ -774,7 +878,7 @@ export function Turtle({
               </mesh>
             ))
           : null}
-        {look.texture === 'scutes' && look.keel >= 3
+        {modelStyleCfg.shell === 'species' && look.texture === 'scutes' && look.keel >= 3
           ? [-1, 1].map((side) => (
               <mesh
                 key={`lateral-${side}`}
@@ -789,7 +893,7 @@ export function Turtle({
           : null}
 
         {/* 背脊棘刺（鳄龟、原颚龟等） */}
-        {look.spikes
+        {modelStyleCfg.shell === 'species' && look.spikes
           ? vertebral.map((plate) => (
               <mesh
                 key={`spike-${plate.index}`}
@@ -803,7 +907,7 @@ export function Turtle({
           : null}
 
         {/* 后缘锯齿（拟鳄龟、中国龟等） */}
-        {look.serrated
+        {modelStyleCfg.shell === 'species' && look.serrated
           ? [-0.55, 0, 0.55].map((fraction) => (
               <mesh
                 key={`serrated-${fraction}`}
@@ -865,19 +969,40 @@ export function Turtle({
 
         {/* 头 */}
         <group ref={head} position={[0, headY, headZ]}>
-          <mesh
-            position={[0, 0, -0.035]}
-            scale={[0.105 * headScale, 0.098 * headScale, 0.118 * headScale]}
-            castShadow
-          >
-            <sphereGeometry args={[1, 32, 24]} />
-            <meshStandardMaterial
-              color={colors.skin}
-              roughness={0.58}
-              bumpMap={skinBump ?? undefined}
-              bumpScale={0.0045}
-            />
-          </mesh>
+          {modelStyleCfg.shell === 'voxel' ? (
+            <mesh position={[0, -0.005, -0.02]} scale={[0.19 * headScale, 0.155 * headScale, 0.2 * headScale]} castShadow>
+              <boxGeometry args={[1, 1, 1]} />
+              <meshStandardMaterial color={colors.skin} />
+            </mesh>
+          ) : (
+            <mesh
+              position={[0, 0, -0.035]}
+              scale={[0.105 * headScale, 0.098 * headScale, 0.118 * headScale]}
+              castShadow
+            >
+              <sphereGeometry args={[1, 32, 24]} />
+              <meshStandardMaterial
+                color={colors.skin}
+                roughness={0.58}
+                bumpMap={skinBump ?? undefined}
+                bumpScale={0.0045}
+              />
+            </mesh>
+          )}
+
+          {modelStyleCfg.outline ? (
+            <mesh position={[0, 0, -0.035]} scale={[0.112 * headScale, 0.105 * headScale, 0.126 * headScale]}>
+              <sphereGeometry args={[1, 20, 14]} />
+              <meshBasicMaterial color="#2c241b" side={THREE.BackSide} />
+            </mesh>
+          ) : null}
+
+          {modelStyleCfg.inkMark ? (
+            <mesh position={[0, 0.088 * headScale, 0.012]} scale={[0.019, 0.012, 0.05]}>
+              <sphereGeometry args={[1, 10, 8]} />
+              <meshStandardMaterial color={colors.accent} roughness={0.6} />
+            </mesh>
+          ) : null}
 
           {look.snout === 'tube' ? (
             <mesh position={[0, -0.02, -0.17 * headScale]} rotation={[Math.PI / 2, 0, 0]}>
@@ -921,35 +1046,92 @@ export function Turtle({
             </mesh>
           ))}
 
-          {/* 眼睛：幼体更大，老年略小 */}
-          {[1, -1].map((side) => (
-            <group
-              key={side}
-              position={[side * 0.06 * headScale, 0.026 * headScale, -0.112 * headScale]}
-              scale={eyeScale}
-            >
-              <mesh scale={[0.033, 0.04, 0.027]}>
-                <sphereGeometry args={[1, 20, 16]} />
-                <meshStandardMaterial color={colors.eyeWhite} roughness={0.28} />
-              </mesh>
-              <mesh position={[0, -0.002, -0.021]} scale={[0.02, 0.027, 0.016]}>
-                <sphereGeometry args={[1, 18, 14]} />
-                <meshStandardMaterial color={colors.eye} roughness={0.14} />
-              </mesh>
-              <mesh position={[side * 0.007, 0.011, -0.032]}>
-                <sphereGeometry args={[0.008, 10, 8]} />
-                <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.5} roughness={0.1} />
-              </mesh>
-              <mesh position={[side * -0.006, -0.01, -0.033]}>
-                <sphereGeometry args={[0.0042, 8, 6]} />
-                <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.9} roughness={0.1} />
-              </mesh>
-              <mesh position={[0, 0.033, -0.006]} rotation={[0.35, 0, side * -0.18]} scale={[0.04, 0.016, 0.03]}>
-                <sphereGeometry args={[1, 16, 12]} />
-                <meshStandardMaterial color={colors.skin} roughness={0.6} />
-              </mesh>
-            </group>
-          ))}
+          {/* 眼睛：风格决定眼型，幼体更大、老年略小 */}
+          {modelStyleCfg.eyes === 'dot'
+            ? [1, -1].map((side) => (
+                <group
+                  key={`dot-${side}`}
+                  position={[side * 0.052 * headScale, 0.03 * headScale, -0.098 * headScale]}
+                  scale={eyeScale}
+                >
+                  <mesh scale={[0.023, 0.029, 0.017]}>
+                    <sphereGeometry args={[1, 14, 12]} />
+                    <meshStandardMaterial color={colors.eye} roughness={0.35} />
+                  </mesh>
+                  <mesh position={[side * 0.006, 0.008, -0.014]}>
+                    <sphereGeometry args={[0.006, 8, 6]} />
+                    <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.2} />
+                  </mesh>
+                </group>
+              ))
+            : modelStyleCfg.eyes === 'slit'
+              ? [1, -1].map((side) => (
+                  <group
+                    key={`slit-${side}`}
+                    position={[side * 0.052 * headScale, 0.03 * headScale, -0.098 * headScale]}
+                    scale={eyeScale}
+                  >
+                    <mesh scale={[0.021, 0.024, 0.015]}>
+                      <sphereGeometry args={[1, 14, 12]} />
+                      <meshStandardMaterial color={colors.eye} roughness={0.25} />
+                    </mesh>
+                    <mesh position={[0, 0, -0.014]} scale={[0.004, 0.016, 0.003]}>
+                      <boxGeometry args={[1, 1, 1]} />
+                      <meshStandardMaterial color="#16130e" roughness={0.3} />
+                    </mesh>
+                  </group>
+                ))
+              : modelStyleCfg.eyes === 'glow'
+                ? [1, -1].map((side) => (
+                    <group
+                      key={`glow-${side}`}
+                      position={[side * 0.052 * headScale, 0.032 * headScale, -0.1 * headScale]}
+                      scale={eyeScale}
+                    >
+                      <mesh scale={[0.021, 0.021, 0.017]}>
+                        <sphereGeometry args={[1, 14, 12]} />
+                        <meshStandardMaterial
+                          color={colors.eye}
+                          emissive={modelStyleCfg.emissive ?? colors.eye}
+                          emissiveIntensity={2.6}
+                          metalness={0.3}
+                          roughness={0.25}
+                        />
+                      </mesh>
+                      <mesh position={[0, 0, -0.011]} scale={[0.007, 0.007, 0.005]}>
+                        <sphereGeometry args={[1, 10, 8]} />
+                        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={2.2} />
+                      </mesh>
+                    </group>
+                  ))
+                : [1, -1].map((side) => (
+                    <group
+                      key={side}
+                      position={[side * 0.06 * headScale, 0.026 * headScale, -0.112 * headScale]}
+                      scale={eyeScale}
+                    >
+                      <mesh scale={[0.033, 0.04, 0.027]}>
+                        <sphereGeometry args={[1, 20, 16]} />
+                        <meshStandardMaterial color={colors.eyeWhite} roughness={0.28} />
+                      </mesh>
+                      <mesh position={[0, -0.002, -0.021]} scale={[0.02, 0.027, 0.016]}>
+                        <sphereGeometry args={[1, 18, 14]} />
+                        <meshStandardMaterial color={colors.eye} roughness={0.14} />
+                      </mesh>
+                      <mesh position={[side * 0.007, 0.011, -0.032]}>
+                        <sphereGeometry args={[0.008, 10, 8]} />
+                        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={1.5} roughness={0.1} />
+                      </mesh>
+                      <mesh position={[side * -0.006, -0.01, -0.033]}>
+                        <sphereGeometry args={[0.0042, 8, 6]} />
+                        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.9} roughness={0.1} />
+                      </mesh>
+                      <mesh position={[0, 0.033, -0.006]} rotation={[0.35, 0, side * -0.18]} scale={[0.04, 0.016, 0.03]}>
+                        <sphereGeometry args={[1, 16, 12]} />
+                        <meshStandardMaterial color={colors.skin} roughness={0.6} />
+                      </mesh>
+                    </group>
+                  ))}
 
           {/* 微笑 */}
           <mesh position={[0, -0.074 * headScale, -0.194 * headScale]} rotation={[0.42, 0, Math.PI]}>
@@ -1033,7 +1215,7 @@ export function Turtle({
 
         {/* 四肢 */}
         {limbs.map((limb, index) => {
-          const scale = look.limbScale;
+          const scale = activeLook.limbScale;
           const isFlipper = look.limb === 'flipper';
           const frontLength = isFlipper ? 0.3 : 0;
           return (

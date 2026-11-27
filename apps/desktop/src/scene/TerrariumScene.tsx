@@ -53,6 +53,8 @@ interface TerrariumSceneProps {
   growth?: number;
   /** 0–100，健康度影响姿态与甲色 */
   health?: number;
+  /** 玩家选择的建模风格 id */
+  modelStyle?: string;
 }
 
 interface KitStyle {
@@ -170,6 +172,7 @@ export function TerrariumScene({
   decor = [],
   growth = 100,
   health = 100,
+  modelStyle = 'classic',
 }: TerrariumSceneProps) {
   const style = KIT_STYLES[kit] ?? KIT_STYLES.aquatic;
   const background = style.background;
@@ -211,6 +214,7 @@ export function TerrariumScene({
           kit={kit}
           growth={growth}
           health={health}
+          modelStyle={modelStyle}
         />
       ) : null}
 

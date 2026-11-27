@@ -1,10 +1,10 @@
 {
-  "task": "P5.4 乌龟建模 10 套选型",
-  "prompt": "乌龟的建模还是不行，重新生成 10 套，让用户自己挑。",
-  "action": "新增 #model-lab 建模选型页：10 套独立生成的 3D 龟（经典卡通、Q 版大头、写实比例、低多边形、黏土手办、青铜雕塑、水墨国风、体素方块、折纸纸艺、机械赛博），每套独立 Canvas 与底座，整页与单套截图落盘",
-  "code": "apps/desktop/src/screens/ModelLab.tsx, apps/desktop/src/main.tsx, apps/desktop/src/styles.css, tools/capture_model_lab.mjs",
-  "change": "10 套候选全部渲染通过并截图；预览地址 http://localhost:5173/#model-lab；等待用户按编号选择后再接回生态箱与图鉴",
-  "tokens": 1230000,
+  "task": "P5.5 十套乌龟建模接入游戏并可选",
+  "prompt": "之前那 10 套乌龟建模全部通过，都做进游戏里，做成玩家可以自己选择的。",
+  "action": "新增 modelStyles.ts，把 10 套造型（配色/头身比例/眼型/金属粗糙度/体素/折纸/机械/描边）接入生态箱 Turtle；右侧新增「造型风格」面板，10 个按钮即时切换并写入 localStorage",
+  "code": "apps/desktop/src/scene/modelStyles.ts, apps/desktop/src/scene/TurtleModel.tsx, apps/desktop/src/scene/TerrariumScene.tsx, apps/desktop/src/App.tsx, apps/desktop/src/styles.css, tools/capture_styles.mjs",
+  "change": "10 套造型在生态箱内逐套截图通过，切换即时生效且不影响成长/健康/存档；typecheck、13 项测试、生产构建全绿",
+  "tokens": 1290000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

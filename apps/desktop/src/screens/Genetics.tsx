@@ -312,7 +312,20 @@ export function Genetics({
   }, [onSeedChange]);
 
   const copyCode = useCallback((code: string) => {
-    void navigator.clipboard?.writeText(code).catch(() => undefined);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code).catch(() => undefined);
+      return;
+    }
+    // 安卓 WebView 可能没有剪贴板 API，退回隐藏文本框复制
+    const field = document.createElement('textarea');
+    field.value = code;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    document.execCommand('copy');
+    field.remove();
   }, []);
 
   return (

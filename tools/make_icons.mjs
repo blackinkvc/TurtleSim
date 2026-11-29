@@ -63,8 +63,7 @@ const COLORS = {
   eye: [38, 34, 29, 255],
 };
 
-function renderRaw(size) {
-  const SS = 4; // 超采样
+function renderRaw(size, SS = 4) {
   const S = size * SS;
   const scale = S / 128;
   const pixels = new Uint8ClampedArray(S * S * 4);
@@ -211,6 +210,8 @@ for (const size of sizes) {
 writeFileSync(join(OUT_DIR, '32x32.png'), pngs.get(32));
 writeFileSync(join(OUT_DIR, '128x128.png'), pngs.get(128));
 writeFileSync(join(OUT_DIR, '256x256.png'), pngs.get(256));
+// 安卓 / tauri icon 的源图
+writeFileSync(join(OUT_DIR, 'icon.png'), encodePng(1024, renderRaw(1024, 2)));
 writeFileSync(
   join(OUT_DIR, 'icon.ico'),
   encodeIco(sizes.filter((size) => size <= 256).map((size) => ({ size, data: pngs.get(size) }))),

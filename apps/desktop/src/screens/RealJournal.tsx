@@ -821,7 +821,7 @@ export function RealJournal({ tauri }: RealJournalProps) {
           ) : (
             <article className="card">
               <h2>还没有选中的龟</h2>
-              <p className="muted small">在左侧录入或选择一只龟，就能开始记录日常。</p>
+              <p className="muted small">先录入或选择一只龟，就能开始记录日常。</p>
             </article>
           )}
         </div>

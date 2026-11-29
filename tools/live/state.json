@@ -1,10 +1,10 @@
 {
-  "task": "P5.5 十套乌龟建模接入游戏并可选",
-  "prompt": "之前那 10 套乌龟建模全部通过，都做进游戏里，做成玩家可以自己选择的。",
-  "action": "新增 modelStyles.ts，把 10 套造型（配色/头身比例/眼型/金属粗糙度/体素/折纸/机械/描边）接入生态箱 Turtle；右侧新增「造型风格」面板，10 个按钮即时切换并写入 localStorage",
-  "code": "apps/desktop/src/scene/modelStyles.ts, apps/desktop/src/scene/TurtleModel.tsx, apps/desktop/src/scene/TerrariumScene.tsx, apps/desktop/src/App.tsx, apps/desktop/src/styles.css, tools/capture_styles.mjs",
-  "change": "10 套造型在生态箱内逐套截图通过，切换即时生效且不影响成长/健康/存档；typecheck、13 项测试、生产构建全绿",
-  "tokens": 1290000,
+  "task": "P5.6 安卓 App 适配（复用现有 Tauri 2 + React 代码）",
+  "prompt": "继续开发这个养乌龟模拟器，但要做成安卓 App，尽量共用现有代码。Android 工具链正由另一路在装，你先动代码。",
+  "action": "前端做手机竖屏/横屏适配：底部 7 项标签栏（安全区）、顶栏压缩、3D 舞台触控、默认画质按设备降档；新增 android:init/dev/build 脚本与安卓图标源图；修复切页滚动位置与剪贴板降级",
+  "code": "apps/desktop/index.html, apps/desktop/src/App.tsx, apps/desktop/src/styles.css, apps/desktop/src/screens/Genetics.tsx, apps/desktop/src/screens/RealJournal.tsx, apps/desktop/package.json, apps/desktop/src-tauri/tauri.conf.json, apps/desktop/src-tauri/icons/icon.png, tools/make_icons.mjs, tools/capture_mobile.mjs",
+  "change": "390×844 竖屏与 844×390 横屏截图通过：底部标签固定且不遮挡内容、图鉴/经营/手账单栏可滚动；修掉 topbar backdrop-filter 导致 fixed 标签栏被顶栏捕获的问题；typecheck、13 项测试、生产构建全绿",
+  "tokens": 1330000,
   "agent": "TRAE Agent · 6b07e86f",
   "model": "DeepSeek-V4.1-Flash"
 }

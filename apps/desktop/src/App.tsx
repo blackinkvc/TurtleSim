@@ -336,7 +336,11 @@ export default function App() {
   const [kit, setKit] = useState<TerrariumKit>('aquatic');
   const [focus, setFocus] = useState<CameraFocus>('wide');
   const [perf, setPerf] = useState<PerfStats>({ fps: 0, drawCalls: 0, triangles: 0 });
-  const [quality, setQuality] = useState<Quality>('high');
+  const [quality, setQuality] = useState<Quality>(() => {
+    if (typeof window === 'undefined') return 'high';
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    return coarse || window.innerWidth < 820 ? 'medium' : 'high';
+  });
   const [coreVersion, setCoreVersion] = useState(tauri ? '连接中…' : '浏览器预览');
   const [species, setSpecies] = useState(SPECIES[0].code);
   const [modelStyle, setModelStyle] = useState(() => {
@@ -386,6 +390,11 @@ export default function App() {
   const foodRef = useRef<FoodKey>(food);
   foodRef.current = food;
   const bootedRef = useRef(!tauri);
+
+  // 手机端整页滚动，切换页签后回到顶部，避免沿用上一页的滚动位置
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view]);
 
   const recordSpecies = useCallback((code: string) => {
     setDiscovered((prev) => (prev.includes(code) ? prev : [...prev, code]));
@@ -1013,10 +1022,10 @@ export default function App() {
           <span className="chip chip-coin">金币 {formatCoins(pet.cash ?? 0)}</span>
           <span className="chip">口碑 {(pet.reputation ?? 0).toFixed(1)}</span>
           <span className="chip">第 {pet.day ?? 0} 天</span>
-          <span className={`chip ${tauri ? 'chip-ok' : ''}`}>
+          <span className={`chip chip-conn ${tauri ? 'chip-ok' : ''}`}>
             {tauri ? 'Tauri 已连接' : '浏览器预览'}
           </span>
-          <span className="chip">{coreVersion}</span>
+          <span className="chip chip-version">{coreVersion}</span>
           <label className="quality">
             画质
             <select value={quality} onChange={(event) => setQuality(event.target.value as Quality)}>

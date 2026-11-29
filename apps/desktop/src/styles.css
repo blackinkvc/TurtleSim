@@ -3273,3 +3273,220 @@ body.lab-mode #root {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== 安卓 / 手机竖屏适配 ===== */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+.stage canvas {
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  button {
+    min-height: 36px;
+  }
+
+  button.tab {
+    min-height: 38px;
+  }
+
+  .stage-tip,
+  .perf-hud {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  body {
+    overflow: auto;
+    overscroll-behavior-y: none;
+  }
+
+  .app {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    /* backdrop-filter 会为 fixed 子元素创建包含块，手机端必须关掉，否则底部标签栏会留在顶栏里 */
+    backdrop-filter: none;
+    background: rgba(255, 253, 248, 0.97);
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+  }
+
+  .brand h1 {
+    font-size: 15px;
+  }
+
+  .brand p {
+    display: none;
+  }
+
+  .topbar-meta {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .topbar-meta::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip-conn,
+  .chip-version {
+    display: none;
+  }
+
+  .quality {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* 底部标签栏，适配安全区 */
+  .tabs {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 4px;
+    border-radius: 16px;
+    background: rgba(255, 253, 248, 0.96);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -4px 24px rgba(47, 42, 36, 0.18);
+  }
+
+  button.tab {
+    padding: 8px 2px;
+    font-size: 10.5px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .layout {
+    padding: 10px 10px calc(84px + env(safe-area-inset-bottom));
+    gap: 10px;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(300px, 44vh) auto;
+  }
+
+  .layout.codex-layout {
+    display: block;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .stage {
+    min-height: 300px;
+  }
+
+  .panel {
+    overflow: visible;
+    padding-right: 0;
+    gap: 10px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .kit-switch {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+  }
+
+  .kit-switch button {
+    padding: 5px 9px;
+    font-size: 10.5px;
+  }
+
+  .focus-switch {
+    top: 48px;
+    left: 8px;
+  }
+
+  .tank-bar {
+    top: 82px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+
+  .codex-stage {
+    height: 300px;
+  }
+
+  .codex-stats,
+  .codex-stage-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .codex-list {
+    max-height: 240px;
+  }
+
+  .model-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 手机横屏：压缩顶栏，舞台占满首屏 */
+@media (max-width: 900px) and (orientation: landscape) {
+  .topbar {
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+    gap: 6px;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+  }
+
+  .topbar-meta {
+    width: auto;
+    flex: 1;
+    overflow: hidden;
+    justify-content: flex-end;
+  }
+
+  .layout {
+    grid-template-rows: minmax(200px, calc(100vh - 190px)) auto;
+  }
+
+  .kit-switch button {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .focus-switch {
+    top: 42px;
+  }
+
+  .tank-bar {
+    top: 74px;
+  }
+}

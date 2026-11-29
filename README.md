@@ -2,7 +2,7 @@
 
 龟类养成 / 收集 / 轻经营模拟器。Tauri 2 桌面端，三端（Windows / macOS / Linux）共用一份代码。
 
-当前状态：**P0 骨架阶段**（规划见工作区 `龟类养成模拟器-项目长程规划.md` v1.2）。
+当前状态：养成 / 图鉴 / 基因 / 经营 / 现实手账已可用；正在适配 Android（Tauri 2 移动端，与桌面共用同一份前端与 Rust 内核）。
 
 ## 技术栈
 
@@ -23,6 +23,19 @@ npm run build
 ```
 
 Windows 上运行 `tauri dev` 需要 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载（提供 `link.exe`）。
+
+### 安卓
+
+前端与 Rust 内核与桌面共用，移动端只需生成 Android 工程：
+
+```powershell
+cd apps/desktop
+npm run android:init   # 首次生成 src-tauri/gen/android，需 Android SDK / NDK / JDK
+npm run android:dev    # 真机或模拟器调试
+npm run android:build  # 构建 APK / AAB
+```
+
+手机端为竖屏优先：底部标签栏、安全区适配、触控相机，默认画质为 `medium`。
 
 Rust 内核测试：
 
